@@ -1,0 +1,30 @@
+{
+  "name": "scraping-script",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scraper une URL (site web ou Google Maps) et retourner les contacts (nom, email, telephone), en JSON via CLI ou dans une interface Next.js",
+  "main": "scraper.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start:web": "next start",
+    "start": "node cli.js",
+    "scrape": "node cli.js"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "next": "^16.5.3",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "write-excel-file": "^4.1.24"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5"
+  }
+}

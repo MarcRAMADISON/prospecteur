@@ -1,0 +1,84 @@
+# Prospecteur
+
+Scraper le nom, l'e-mail et le téléphone de prospects depuis un site web ou Google Maps, avec :
+
+- un **CLI** qui sort un JSON ;
+- une **interface web Next.js + Tailwind** : champ URL, champ limite et contacts dans un tableau (copie e-mail/téléphone, export CSV et téléchargement Excel `.xlsx`).
+
+## Prérequis
+
+- Node.js **20.9 ou plus**
+- Google Chrome ou Microsoft Edge installé (pour les recherches Google Maps), ou la variable `CHROME_PATH`
+
+```bash
+npm install
+```
+
+## Interface web
+
+```bash
+npm run dev
+# http://localhost:3000
+```
+
+En production :
+
+```bash
+npm run build
+npm run start:web
+# ou pour changer de port : npm run start:web -- -p 8080
+```
+
+Dans l'interface :
+
+1. Collez l'URL d'un site, d'une fiche Google Maps ou d'une recherche `/maps/search/...`.
+2. Pour une recherche Maps, réglez la **limite** (1 à 100 lieux, 10 par défaut).
+3. Lancez l'extraction : les contacts s'affichent dans un tableau avec les valeurs manquantes signalées « Non trouvé ».
+4. Téléchargez la liste avec **Télécharger en Excel** (fichier `.xlsx` mis en forme, en-tête figé, téléphones conservés en texte) ou **Exporter en CSV**.
+
+L'email d'un lieu Maps est cherché sur son site externe : comptez quelques secondes par lieu.
+
+## CLI
+
+```bash
+node cli.js "https://exemple.fr"
+node cli.js "https://www.google.com/maps/search/boulangerie+Paris" --limit 5
+# ou
+npm start -- "https://exemple.fr"
+npm run scrape -- "https://www.google.com/maps/search/boulangerie+Paris" --limit 5
+```
+
+Sous PowerShell, si `npm.ps1` est bloqué, utilisez `npm.cmd start -- "<url>"` (et mettez l'URL entre guillemets à cause du `&`).
+
+## API
+
+`POST /api/scrape`
+
+```json
+{ "url": "https://www.google.com/maps/search/boulangerie+Paris", "limit": 5 }
+```
+
+Réponse :
+
+```json
+{
+  "mode": "search",
+  "url": "https://www.google.com/maps/search/boulangerie+Paris",
+  "limit": 5,
+  "contacts": [
+    { "nom": "Le Grenier à Pain", "email": null, "telephone": "+33146064181" }
+  ],
+  "durationMs": 25803
+}
+```
+
+Pour un site ou une fiche lieu, `mode` vaut `"prospect"` et `contacts` contient un seul élément.
+
+## Fichiers principaux
+
+- `app/api/scrape/route.js` — route API (validation, routage site / recherche Maps)
+- `components/ScraperApp.jsx` — formulaire URL + limite, chargement, erreurs
+- `components/ResultsPanel.jsx` — statistiques, tableau des contacts, copie, export CSV et Excel
+- `scraper.js` — extraction sur un site ou une fiche Google Maps (sans navigateur)
+- `maps-search.js` — recherche Google Maps via `playwright-core`
+- `cli.js` — lancement en ligne de commande

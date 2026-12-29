@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f3f0e8;
+  --color-paper-deep: #e9e4d8;
+  --color-ink: #181a15;
+  --color-ink-muted: #63675b;
+  --color-accent: #ccf25f;
+  --color-accent-soft: #eaf8c4;
+  --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.page-backdrop {
+  position: relative;
+  background:
+    radial-gradient(ellipse 55% 45% at 88% 0%, rgba(204, 242, 95, 0.32), transparent 68%),
+    radial-gradient(ellipse 45% 40% at 2% 18%, rgba(255, 255, 255, 0.85), transparent 70%),
+    linear-gradient(180deg, #f7f4ed 0%, #f1ede4 100%);
+}
+
+.page-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(24, 26, 21, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 26, 21, 0.055) 1px, transparent 1px);
+  background-size: 76px 76px;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 68%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 68%);
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted;
+  }
+
+  .field-label {
+    @apply block text-[11px] font-semibold uppercase tracking-[0.16em] text-ink/70;
+  }
+
+  .field-input {
+    @apply block h-14 w-full rounded-2xl border border-ink/15 bg-[#fbfaf6] px-4 text-[15px] text-ink outline-none transition duration-200 placeholder:text-ink-muted/55 hover:border-ink/30 focus:border-ink/60 focus:bg-white focus:ring-4 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}
+
+@keyframes scan {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+.animate-scan {
+  animation: scan 1.9s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-scan {
+    animation: none;
+    transform: translateX(80%);
+  }
+}
