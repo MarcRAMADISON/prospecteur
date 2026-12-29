@@ -6,7 +6,7 @@
   "main": "scraper.js",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start:web": "next start",
     "start": "node cli.js",
     "scrape": "node cli.js"

@@ -29,6 +29,12 @@ npm run start:web
 # ou pour changer de port : npm run start:web -- -p 8080
 ```
 
+### Déploiement Vercel
+
+`npm run build` lance `next build --webpack` : avec Turbopack (Next 16), les paquets externes comme `playwright-core` sont référencés via des alias hachés (`.next/node_modules/playwright-core-<hash>`) qui peuvent être introuvables dans les fonctions Vercel et faire échouer `/api/scrape` en 500.
+
+Sur Vercel, l'extraction des sites web et des fiches Google Maps fonctionne sans navigateur. Les recherches `/maps/search/...` ont besoin d'un Chrome/Chromium : définissez la variable `BROWSER_WS_ENDPOINT` (navigateur distant compatible CDP, type Browserless ou Browserbase) ou déployez sur un serveur équipé de Chrome/Chromium (`CHROME_PATH`).
+
 Dans l'interface :
 
 1. Collez l'URL d'un site, d'une fiche Google Maps ou d'une recherche `/maps/search/...`.

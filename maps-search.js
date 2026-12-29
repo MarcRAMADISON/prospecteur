@@ -2,8 +2,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright-core');
 const { scrapeProspect } = require('./scraper');
+
+// Chargé uniquement au lancement d'une recherche Maps : les pages sites/fiches
+// n'ont pas besoin de Playwright, et un navigateur absent ne doit pas faire
+// planter le chargement de la route API.
+function loadPlaywright() {
+  return require('playwright-core');
+}
 
 function isGoogleMapsSearchUrl(url) {
   try {
@@ -54,6 +60,15 @@ function findBrowserExecutable() {
 }
 
 async function launchBrowser() {
+  const { chromium } = loadPlaywright();
+
+  // Navigateur distant compatible CDP (Browserless, Browserbase, etc.) : utile
+  // sur les plateformes serverless où aucun Chrome/Edge n'est installé.
+  const wsEndpoint = process.env.BROWSER_WS_ENDPOINT || process.env.PLAYWRIGHT_WS_ENDPOINT || '';
+  if (wsEndpoint) {
+    return chromium.connectOverCDP(wsEndpoint);
+  }
+
   const options = {
     headless: true,
     args: ['--disable-blink-features=AutomationControlled', '--lang=fr-FR'],
@@ -76,6 +91,11 @@ async function launchBrowser() {
     }
   }
 
+  if (process.env.VERCEL) {
+    throw new Error(
+      "Recherche Google Maps indisponible sur Vercel : aucun navigateur Chrome/Edge n'est installé. Définissez BROWSER_WS_ENDPOINT avec un navigateur distant compatible CDP, ou déployez sur un serveur équipé de Chrome/Chromium (CHROME_PATH)."
+    );
+  }
   throw new Error(
     'Aucun navigateur Chrome/Edge trouvé. Installez Google Chrome ou définissez la variable CHROME_PATH.'
   );
