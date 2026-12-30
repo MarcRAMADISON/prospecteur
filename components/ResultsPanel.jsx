@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
@@ -17,6 +18,40 @@ import {
 } from './icons';
 
 const PAGE_SIZE = 10;
+
+const CONTACT_FILTERS = [
+  { id: 'all', label: 'Tous', matches: () => true },
+  {
+    id: 'both',
+    label: 'Email + téléphone',
+    matches: (contact) => Boolean(contact.email) && Boolean(contact.telephone),
+  },
+  {
+    id: 'email',
+    label: 'Email uniquement',
+    matches: (contact) => Boolean(contact.email) && !contact.telephone,
+  },
+  {
+    id: 'phone',
+    label: 'Téléphone uniquement',
+    matches: (contact) => !contact.email && Boolean(contact.telephone),
+  },
+  {
+    id: 'none',
+    label: 'Sans coordonnées',
+    matches: (contact) => !contact.email && !contact.telephone,
+  },
+];
+
+function compareContactsByName(a, b, direction) {
+  const nameA = (a.nom || '').trim();
+  const nameB = (b.nom || '').trim();
+  if (!nameA && !nameB) return 0;
+  if (!nameA) return 1;
+  if (!nameB) return -1;
+  const comparison = nameA.localeCompare(nameB, 'fr', { sensitivity: 'base', numeric: true });
+  return direction === 'asc' ? comparison : -comparison;
+}
 
 const AVATAR_PALETTE = [
   { backgroundColor: '#dcefc6', color: '#33531c' },
@@ -239,6 +274,9 @@ export default function ResultsPanel({ result }) {
   const [exportingExcel, setExportingExcel] = useState(false);
   const [excelError, setExcelError] = useState('');
   const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState('all');
+  const [sortDirection, setSortDirection] = useState('asc');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const copyTimer = useRef(null);
 
   useEffect(() => {
@@ -250,7 +288,23 @@ export default function ResultsPanel({ result }) {
   useEffect(() => {
     setPage(0);
     setCopiedKey('');
+    setFilter('all');
+    setSortDirection('asc');
+    setFiltersOpen(false);
   }, [result]);
+
+  function handleFilterChange(nextFilter) {
+    setFilter(nextFilter);
+    setPage(0);
+    setCopiedKey('');
+    setFiltersOpen(false);
+  }
+
+  function handleSortChange(nextDirection) {
+    setSortDirection(nextDirection);
+    setPage(0);
+    setCopiedKey('');
+  }
 
   async function handleCopy(text, key) {
     try {
@@ -274,12 +328,17 @@ export default function ResultsPanel({ result }) {
 
   const contacts = result.contacts || [];
   const total = contacts.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const activeFilter = CONTACT_FILTERS.find((item) => item.id === filter) || CONTACT_FILTERS[0];
+  const filteredContacts = contacts
+    .filter(activeFilter.matches)
+    .sort((a, b) => compareContactsByName(a, b, sortDirection));
+  const visibleCount = filteredContacts.length;
+  const totalPages = Math.max(1, Math.ceil(visibleCount / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
   const startIndex = currentPage * PAGE_SIZE;
-  const pageContacts = contacts.slice(startIndex, startIndex + PAGE_SIZE);
-  const rangeStart = total === 0 ? 0 : startIndex + 1;
-  const rangeEnd = Math.min(startIndex + PAGE_SIZE, total);
+  const pageContacts = filteredContacts.slice(startIndex, startIndex + PAGE_SIZE);
+  const rangeStart = visibleCount === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + PAGE_SIZE, visibleCount);
 
   async function handleExcelExport() {
     if (exportingExcel || total === 0) return;
@@ -390,7 +449,94 @@ export default function ResultsPanel({ result }) {
         />
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white shadow-[0_36px_80px_-56px_rgba(24,26,21,0.55)]">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="contact-filters"
+          className="order-1 inline-flex h-9 items-center gap-2 rounded-full border border-ink/10 bg-white/70 px-3.5 text-xs font-semibold text-ink transition hover:border-ink/30 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
+        >
+          <span>Filtres</span>
+          {filter !== 'all' && (
+            <span className="max-w-[9rem] truncate rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">
+              {activeFilter.label}
+            </span>
+          )}
+          <ChevronDownIcon
+            className={`size-4 text-ink-muted transition-transform duration-200 ${
+              filtersOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        <div
+          id="contact-filters"
+          className={`${
+            filtersOpen ? 'flex' : 'hidden'
+          } order-3 w-full flex-wrap items-center gap-2 lg:order-2 lg:flex lg:w-auto`}
+          role="group"
+          aria-label="Filtrer les contacts"
+        >
+          {CONTACT_FILTERS.map((item) => {
+            const count = contacts.filter(item.matches).length;
+            const isActive = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleFilterChange(item.id)}
+                aria-pressed={isActive}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                  isActive
+                    ? 'border-ink bg-ink text-white shadow-[0_14px_25px_-18px_rgba(24,26,21,0.9)]'
+                    : 'border-ink/10 bg-white/70 text-ink-muted hover:border-ink/30 hover:bg-white hover:text-ink'
+                }`}
+              >
+                {item.label}
+                <span
+                  className={`tabular-nums ${isActive ? 'text-white/60' : 'text-ink/40'}`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          className="order-2 ml-auto flex items-center gap-2 lg:order-3 lg:ml-0"
+          role="group"
+          aria-label="Trier les contacts"
+        >
+          <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-ink-muted">
+            Tri
+          </span>
+          <div className="inline-flex rounded-full border border-ink/10 bg-white/70 p-0.5">
+            {[
+              { id: 'asc', label: 'A → Z' },
+              { id: 'desc', label: 'Z → A' },
+            ].map((option) => {
+              const isActive = sortDirection === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleSortChange(option.id)}
+                  aria-pressed={isActive}
+                  className={`inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    isActive ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white shadow-[0_36px_80px_-56px_rgba(24,26,21,0.55)]">
         <p className="border-b border-ink/10 bg-[#faf8f2] px-5 py-2.5 text-[11px] font-medium text-ink-muted lg:hidden">
           Faites glisser le tableau pour voir l’e-mail et le téléphone →
         </p>
@@ -416,20 +562,31 @@ export default function ResultsPanel({ result }) {
               </tr>
             </thead>
             <tbody>
-              {total === 0 ? (
+              {visibleCount === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-6 py-16 text-center">
                     <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-paper text-ink-muted">
                       <InboxIcon className="size-6" />
                     </span>
                     <p className="mt-4 font-display text-2xl tracking-[-0.02em]">
-                      Aucun contact trouvé
+                      {total === 0 ? 'Aucun contact trouvé' : 'Aucun contact pour ce filtre'}
                     </p>
                     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-muted">
-                      {isSearch
-                        ? "La recherche n'a retourné aucune fiche exploitable. Essayez une requête plus large ou vérifiez l'URL."
-                        : "Aucune coordonnée n'a été détectée sur cette page. Vérifiez l'URL ou essayez une page contact."}
+                      {total === 0
+                        ? isSearch
+                          ? "La recherche n'a retourné aucune fiche exploitable. Essayez une requête plus large ou vérifiez l'URL."
+                          : "Aucune coordonnée n'a été détectée sur cette page. Vérifiez l'URL ou essayez une page contact."
+                        : 'Essayez un autre filtre pour afficher les contacts correspondants.'}
                     </p>
+                    {total > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleFilterChange('all')}
+                        className="mt-4 inline-flex h-9 items-center rounded-full border border-ink/15 bg-white px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                      >
+                        Réinitialiser le filtre
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -491,12 +648,12 @@ export default function ResultsPanel({ result }) {
             </tbody>
           </table>
         </div>
-        {total > 0 && (
+        {visibleCount > 0 && (
           <div className="flex flex-col gap-3 border-t border-ink/10 bg-white px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-ink-muted">
               Lignes <span className="font-medium tabular-nums text-ink">{rangeStart}</span> à{' '}
               <span className="font-medium tabular-nums text-ink">{rangeEnd}</span> sur{' '}
-              <span className="font-medium tabular-nums text-ink">{total}</span>
+              <span className="font-medium tabular-nums text-ink">{visibleCount}</span>
             </p>
             {totalPages > 1 && (
               <nav aria-label="Pagination des contacts" className="flex items-center gap-1.5">
@@ -543,9 +700,11 @@ export default function ResultsPanel({ result }) {
         )}
         <div className="flex flex-col gap-1.5 border-t border-ink/10 bg-[#fbfaf6] px-6 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <span>
-            {total > 0
-              ? `${total} contact${plural} au total`
-              : 'Aucun résultat à afficher'}
+            {total === 0
+              ? 'Aucun résultat à afficher'
+              : filter === 'all'
+                ? `${total} contact${plural} au total`
+                : `${visibleCount} contact${visibleCount > 1 ? 's' : ''} affiché${visibleCount > 1 ? 's' : ''} sur ${total}`}
           </span>
           <span>Pages publiques uniquement · à vérifier avant utilisation</span>
         </div>

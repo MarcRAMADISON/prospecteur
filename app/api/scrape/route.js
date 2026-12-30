@@ -81,9 +81,12 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error('[api/scrape]', error);
+    let status = 500;
+    if (error?.code === 'ETIMEDOUT') status = 504;
+    else if (error?.httpStatus) status = 502;
     return NextResponse.json(
       { error: error?.message || "L'extraction a échoué. Vérifiez l'URL et réessayez." },
-      { status: 500 }
+      { status }
     );
   }
 }

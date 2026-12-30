@@ -15,7 +15,14 @@ import {
 
 const LIMIT_MIN = 1;
 const LIMIT_MAX = 100;
-const MAPS_EXAMPLE = 'https://www.google.com/maps/search/restaurants+Paris';
+const MAPS_EXAMPLES = [
+  { label: 'restaurants à Paris', url: 'https://www.google.com/maps/search/restaurants+Paris' },
+  { label: 'coiffeurs à Lyon', url: 'https://www.google.com/maps/search/coiffeurs+Lyon' },
+  {
+    label: 'agences immobilières à Bordeaux',
+    url: 'https://www.google.com/maps/search/agences+immobili%C3%A8res+Bordeaux',
+  },
+];
 
 function normalizeUrlInput(value) {
   const trimmed = value.trim();
@@ -206,8 +213,8 @@ export default function ScraperApp() {
     }
   }
 
-  function fillMapsExample() {
-    setUrl(MAPS_EXAMPLE);
+  function fillMapsExample(exampleUrl) {
+    setUrl(exampleUrl);
     setError('');
     urlInputRef.current?.focus();
   }
@@ -370,16 +377,21 @@ export default function ScraperApp() {
                 )}
 
                 <div className="mt-5 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <button
-                    type="button"
-                    onClick={fillMapsExample}
-                    disabled={loading}
-                    className="group inline-flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-white/60 px-3.5 py-2 text-left text-xs font-medium text-ink-muted transition hover:border-ink/25 hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    <span className="size-1.5 shrink-0 rounded-full bg-accent ring-1 ring-ink/25" />
-                    Essayer : restaurants à Paris
-                    <ArrowUpRightIcon className="size-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {MAPS_EXAMPLES.map((example) => (
+                      <button
+                        key={example.url}
+                        type="button"
+                        onClick={() => fillMapsExample(example.url)}
+                        disabled={loading}
+                        className="group inline-flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-white/60 px-3.5 py-2 text-left text-xs font-medium text-ink-muted transition hover:border-ink/25 hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50"
+                      >
+                        <span className="size-1.5 shrink-0 rounded-full bg-accent ring-1 ring-ink/25" />
+                        Essayer : {example.label}
+                        <ArrowUpRightIcon className="size-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                      </button>
+                    ))}
+                  </div>
 
                   <button
                     type="submit"

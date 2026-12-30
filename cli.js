@@ -61,7 +61,7 @@ async function main() {
       console.log(JSON.stringify(resultat, null, 2));
     }
   } catch (error) {
-    console.error(`Erreur : ${error.message}`);
+    console.error(error.message);
     process.exitCode = 1;
   }
 }

@@ -26,13 +26,49 @@ async function scrapeProspect({ url } = {}) {
     'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8',
   };
 
+  function httpErrorMessage(status) {
+    if (status === 401 || status === 403) {
+      return `Erreur ${status} : ce site refuse l'extraction automatique (accès interdit). Essayez une autre page ou une autre URL.`;
+    }
+    if (status === 404) {
+      return 'Erreur 404 : page introuvable sur ce site. Vérifiez l’URL.';
+    }
+    if (status === 429) {
+      return 'Erreur 429 : ce site limite le nombre de requêtes. Réessayez dans quelques minutes.';
+    }
+    if (status >= 500) {
+      return `Erreur ${status} : le site a renvoyé une erreur serveur. Réessayez plus tard.`;
+    }
+    return `Erreur HTTP ${status} : le site a refusé de répondre à la requête.`;
+  }
+
   async function fetchHtml(u) {
-    const res = await fetch(u, {
-      headers: HEADERS,
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status} pour ${u}`);
+    let res;
+    try {
+      res = await fetch(u, {
+        headers: HEADERS,
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+        const timeoutError = new Error(
+          'Délai dépassé : le site n’a pas répondu à temps (15 s). Réessayez ou vérifiez l’URL.'
+        );
+        timeoutError.code = 'ETIMEDOUT';
+        throw timeoutError;
+      }
+      const networkError = new Error(
+        'Impossible de joindre le site : vérifiez l’URL et votre connexion Internet.'
+      );
+      networkError.code = 'ENETWORK';
+      throw networkError;
+    }
+    if (!res.ok) {
+      const error = new Error(httpErrorMessage(res.status));
+      error.httpStatus = res.status;
+      throw error;
+    }
 
     const buffer = await res.arrayBuffer();
     const contentType = res.headers.get('content-type') || '';
