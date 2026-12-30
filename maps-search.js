@@ -1,15 +1,7 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const { scrapeProspect } = require('./scraper');
-
-// Chargé uniquement au lancement d'une recherche Maps : les pages sites/fiches
-// n'ont pas besoin de Playwright, et un navigateur absent ne doit pas faire
-// planter le chargement de la route API.
-function loadPlaywright() {
-  return require('playwright-core');
-}
+const { launchBrowser, dismissConsent, sleep } = require('./browser');
 
 function isGoogleMapsSearchUrl(url) {
   try {
@@ -21,104 +13,6 @@ function isGoogleMapsSearchUrl(url) {
   } catch {
     return false;
   }
-}
-
-function findBrowserExecutable() {
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
-  }
-
-  const candidates = [];
-  if (process.platform === 'win32') {
-    const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
-    const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
-    const localAppData = process.env.LOCALAPPDATA || '';
-    candidates.push(
-      path.join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-      path.join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-      localAppData ? path.join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
-      path.join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-      path.join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe')
-    );
-  } else if (process.platform === 'darwin') {
-    candidates.push(
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-      '/Applications/Chromium.app/Contents/MacOS/Chromium'
-    );
-  } else {
-    candidates.push(
-      '/usr/bin/google-chrome',
-      '/usr/bin/google-chrome-stable',
-      '/usr/bin/chromium',
-      '/usr/bin/chromium-browser',
-      '/snap/bin/chromium'
-    );
-  }
-
-  return candidates.filter(Boolean).find((p) => fs.existsSync(p)) || '';
-}
-
-async function launchBrowser() {
-  const { chromium } = loadPlaywright();
-
-  // Navigateur distant compatible CDP (Browserless, Browserbase, etc.) : utile
-  // sur les plateformes serverless où aucun Chrome/Edge n'est installé.
-  const wsEndpoint = process.env.BROWSER_WS_ENDPOINT || process.env.PLAYWRIGHT_WS_ENDPOINT || '';
-  if (wsEndpoint) {
-    return chromium.connectOverCDP(wsEndpoint);
-  }
-
-  const options = {
-    headless: true,
-    args: ['--disable-blink-features=AutomationControlled', '--lang=fr-FR'],
-  };
-
-  const executablePath = findBrowserExecutable();
-  if (executablePath) {
-    try {
-      return await chromium.launch({ ...options, executablePath });
-    } catch {
-      // on retente via les canaux Playwright ci-dessous
-    }
-  }
-
-  for (const channel of ['chrome', 'msedge']) {
-    try {
-      return await chromium.launch({ ...options, channel });
-    } catch {
-      // canal indisponible
-    }
-  }
-
-  if (process.env.VERCEL) {
-    throw new Error(
-      "Recherche Google Maps indisponible sur Vercel : aucun navigateur Chrome/Edge n'est installé. Définissez BROWSER_WS_ENDPOINT avec un navigateur distant compatible CDP, ou déployez sur un serveur équipé de Chrome/Chromium (CHROME_PATH)."
-    );
-  }
-  throw new Error(
-    'Aucun navigateur Chrome/Edge trouvé. Installez Google Chrome ou définissez la variable CHROME_PATH.'
-  );
-}
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function dismissConsent(page) {
-  const buttons = page.getByRole('button', { name: /^(tout accepter|j'accepte|accepter tout|accept all|i agree|accepter)$/i });
-  try {
-    const count = await buttons.count();
-    for (let i = 0; i < Math.min(count, 5); i++) {
-      const button = buttons.nth(i);
-      if (await button.isVisible().catch(() => false)) {
-        await button.click({ timeout: 3000 }).catch(() => {});
-        await sleep(1200);
-        return true;
-      }
-    }
-  } catch {
-    // pas de bannière de consentement
-  }
-  return false;
 }
 
 function placeKey(href) {

@@ -1,3 +1,5 @@
+const { launchBrowser, dismissConsent, sleep } = require('./browser');
+
 /**
  * Scrape une URL de site web ou Google Maps et retourne les informations du prospect.
  *
@@ -42,6 +44,54 @@ async function scrapeProspect({ url } = {}) {
     return `Erreur HTTP ${status} : le site a refusé de répondre à la requête.`;
   }
 
+  function looksLikeChallenge(html) {
+    if (!html) return false;
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? visibleText(titleMatch[1]) : '';
+    if (/just a moment|checking your browser|attention required|access denied|access to this page has been denied|verify you are human|blocked|captcha/i.test(title)) {
+      return true;
+    }
+    return /cf-browser-verification|challenge-form|cf-chl-|captcha-delivery|datadome-captcha|px-captcha|id=["']challenge["']/i.test(
+      html
+    );
+  }
+
+  async function fetchHtmlWithBrowser(u) {
+    const browser = await launchBrowser();
+    try {
+      const context = await browser.newContext({
+        locale: 'fr-FR',
+        viewport: { width: 1400, height: 900 },
+        userAgent: HEADERS['user-agent'],
+        extraHTTPHeaders: { 'accept-language': HEADERS['accept-language'] },
+      });
+      const page = await context.newPage();
+      const response = await page.goto(u, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      if (response && response.status() >= 400) {
+        const error = new Error(`HTTP ${response.status()}`);
+        error.httpStatus = response.status();
+        throw error;
+      }
+      await dismissConsent(page);
+      await sleep(1500);
+      const html = await page.content();
+      const finalUrl = page.url();
+      return { html, finalUrl };
+    } finally {
+      await browser.close().catch(() => {});
+    }
+  }
+
+  async function tryBrowserFetch(u) {
+    try {
+      const page = await fetchHtmlWithBrowser(u);
+      if (!page || looksLikeChallenge(page.html)) return null;
+      return page;
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchHtml(u) {
     let res;
     try {
@@ -65,8 +115,14 @@ async function scrapeProspect({ url } = {}) {
       throw networkError;
     }
     if (!res.ok) {
-      const error = new Error(httpErrorMessage(res.status));
-      error.httpStatus = res.status;
+      const status = res.status;
+      // Site protégé contre les requêtes simples : on retente avec un vrai navigateur.
+      if (status === 401 || status === 403 || status === 429) {
+        const viaBrowser = await tryBrowserFetch(u);
+        if (viaBrowser) return viaBrowser;
+      }
+      const error = new Error(httpErrorMessage(status));
+      error.httpStatus = status;
       throw error;
     }
 
@@ -84,7 +140,14 @@ async function scrapeProspect({ url } = {}) {
     } catch {
       html = new TextDecoder('utf-8').decode(buffer);
     }
-    return { html, finalUrl: res.url || String(u) };
+    const result = { html, finalUrl: res.url || String(u) };
+
+    // Page de challenge anti-bot servie en HTTP 200 : repli navigateur.
+    if (looksLikeChallenge(html)) {
+      const viaBrowser = await tryBrowserFetch(u);
+      if (viaBrowser) return viaBrowser;
+    }
+    return result;
   }
 
   const fromCodePoint = (code, fallback = '') =>
