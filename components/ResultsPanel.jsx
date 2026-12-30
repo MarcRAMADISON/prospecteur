@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
   FileSpreadsheetIcon,
@@ -13,6 +15,8 @@ import {
   SpinnerIcon,
   UsersIcon,
 } from './icons';
+
+const PAGE_SIZE = 10;
 
 const AVATAR_PALETTE = [
   { backgroundColor: '#dcefc6', color: '#33531c' },
@@ -234,6 +238,7 @@ export default function ResultsPanel({ result }) {
   const [copiedKey, setCopiedKey] = useState('');
   const [exportingExcel, setExportingExcel] = useState(false);
   const [excelError, setExcelError] = useState('');
+  const [page, setPage] = useState(0);
   const copyTimer = useRef(null);
 
   useEffect(() => {
@@ -241,6 +246,11 @@ export default function ResultsPanel({ result }) {
       if (copyTimer.current) clearTimeout(copyTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    setPage(0);
+    setCopiedKey('');
+  }, [result]);
 
   async function handleCopy(text, key) {
     try {
@@ -264,6 +274,12 @@ export default function ResultsPanel({ result }) {
 
   const contacts = result.contacts || [];
   const total = contacts.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const startIndex = currentPage * PAGE_SIZE;
+  const pageContacts = contacts.slice(startIndex, startIndex + PAGE_SIZE);
+  const rangeStart = total === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + PAGE_SIZE, total);
 
   async function handleExcelExport() {
     if (exportingExcel || total === 0) return;
@@ -417,7 +433,8 @@ export default function ResultsPanel({ result }) {
                   </td>
                 </tr>
               ) : (
-                contacts.map((contact, index) => {
+                pageContacts.map((contact, pageIndex) => {
+                  const index = startIndex + pageIndex;
                   const avatar = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
                   const name = contact.nom || '';
                   return (
@@ -474,10 +491,60 @@ export default function ResultsPanel({ result }) {
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div className="flex flex-col gap-3 border-t border-ink/10 bg-white px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-ink-muted">
+              Lignes <span className="font-medium tabular-nums text-ink">{rangeStart}</span> à{' '}
+              <span className="font-medium tabular-nums text-ink">{rangeEnd}</span> sur{' '}
+              <span className="font-medium tabular-nums text-ink">{total}</span>
+            </p>
+            {totalPages > 1 && (
+              <nav aria-label="Pagination des contacts" className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage(Math.max(0, currentPage - 1))}
+                  disabled={currentPage === 0}
+                  aria-label="Page précédente"
+                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
+                >
+                  <ChevronLeftIcon className="size-4" />
+                </button>
+                {Array.from({ length: totalPages }, (_, pageIndex) => {
+                  const isActive = pageIndex === currentPage;
+                  return (
+                    <button
+                      key={pageIndex}
+                      type="button"
+                      onClick={() => setPage(pageIndex)}
+                      aria-label={`Page ${pageIndex + 1}`}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`inline-flex size-9 items-center justify-center rounded-lg border text-xs font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                        isActive
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-ink/15 text-ink hover:border-ink/40 hover:bg-[#fbfaf6]'
+                      }`}
+                    >
+                      {pageIndex + 1}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setPage(Math.min(totalPages - 1, currentPage + 1))}
+                  disabled={currentPage >= totalPages - 1}
+                  aria-label="Page suivante"
+                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
+                >
+                  <ChevronRightIcon className="size-4" />
+                </button>
+              </nav>
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5 border-t border-ink/10 bg-[#fbfaf6] px-6 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <span>
             {total > 0
-              ? `${total} contact${plural} affiché${plural}`
+              ? `${total} contact${plural} au total`
               : 'Aucun résultat à afficher'}
           </span>
           <span>Pages publiques uniquement · à vérifier avant utilisation</span>

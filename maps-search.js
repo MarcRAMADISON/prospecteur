@@ -306,27 +306,32 @@ async function scrapeMapsSearch({ url, limit = 10 } = {}) {
       placeLinks = await collectPlaceLinks(searchPage, cleanLimit);
     }
 
+    await searchPage.close().catch(() => {});
+
     if (placeLinks.length === 0) return [];
 
-    const details = [];
-    const placePage = await context.newPage();
-    for (const link of placeLinks) {
+    // Au plus 10 fiches ouvertes en parallèle pour accélérer la recherche
+    // sans surcharger le navigateur ni Google Maps.
+    const details = await mapLimit(placeLinks, 10, async (link) => {
+      const placePage = await context.newPage();
       try {
         await placePage.goto(link.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
         await dismissConsent(placePage);
         await waitForPlaceDetails(placePage);
         const info = await extractPlaceDetails(placePage);
-        details.push({
+        return {
           nom: (info.nom || link.fallbackName || '').trim() || null,
           telephone: info.telephone || null,
           siteWeb: info.siteWeb || '',
-        });
+        };
       } catch {
-        details.push({ nom: link.fallbackName || null, telephone: null, siteWeb: '' });
+        return { nom: link.fallbackName || null, telephone: null, siteWeb: '' };
+      } finally {
+        await placePage.close().catch(() => {});
       }
-    }
+    });
 
-    const emails = await mapLimit(details, 3, async (detail) => {
+    const emails = await mapLimit(details, 10, async (detail) => {
       if (!detail.siteWeb) return null;
       try {
         const result = await scrapeProspect({ url: detail.siteWeb });

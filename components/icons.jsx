@@ -154,6 +154,22 @@ export function InboxIcon({ className = '' }) {
   );
 }
 
+export function ChevronLeftIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" {...baseProps}>
+      <path d="m14.5 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" {...baseProps}>
+      <path d="m9.5 6 6 6-6 6" />
+    </svg>
+  );
+}
+
 export function LockIcon({ className = '' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" {...baseProps}>
