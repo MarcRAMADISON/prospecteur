@@ -225,21 +225,48 @@ async function scrapeMapsSearch({ url, limit = 10 } = {}) {
       }
     });
 
-    const emails = await mapLimit(details, 10, async (detail) => {
-      if (!detail.siteWeb) return null;
+    const siteContacts = await mapLimit(details, 10, async (detail) => {
+      if (!detail.siteWeb) return { emails: [], telephones: [] };
       try {
         const result = await scrapeProspect({ url: detail.siteWeb });
-        return result.email || null;
+        const emails =
+          Array.isArray(result.emails) && result.emails.length > 0
+            ? result.emails
+            : result.email
+              ? [result.email]
+              : [];
+        const telephones =
+          Array.isArray(result.telephones) && result.telephones.length > 0
+            ? result.telephones
+            : result.telephone
+              ? [result.telephone]
+              : [];
+        return { emails, telephones };
       } catch {
-        return null;
+        return { emails: [], telephones: [] };
       }
     });
 
-    return details.map((detail, i) => ({
-      nom: detail.nom,
-      email: emails[i],
-      telephone: detail.telephone,
-    }));
+    return details.map((detail, i) => {
+      const site = siteContacts[i] || { emails: [], telephones: [] };
+      const emails = [...new Set(site.emails.filter(Boolean))];
+      const seenPhones = new Set();
+      const telephones = [];
+      for (const telephone of [detail.telephone, ...site.telephones]) {
+        if (!telephone) continue;
+        const key = telephone.replace(/\D/g, '') || telephone;
+        if (seenPhones.has(key)) continue;
+        seenPhones.add(key);
+        telephones.push(telephone);
+      }
+      return {
+        nom: detail.nom,
+        email: emails[0] || null,
+        telephone: telephones[0] || null,
+        emails,
+        telephones,
+      };
+    });
   } finally {
     if (browser) await browser.close().catch(() => {});
   }

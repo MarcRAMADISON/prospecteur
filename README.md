@@ -1,6 +1,6 @@
 # Prospecteur
 
-Scraper le nom, l'e-mail et le téléphone de prospects depuis un site web ou Google Maps, avec :
+Scraper le nom, tous les e-mails et téléphones de prospects depuis un site web ou Google Maps, avec :
 
 - un **CLI** qui sort un JSON ;
 - une **interface web Next.js + Tailwind** : champ URL, champ limite et contacts dans un tableau (copie e-mail/téléphone, export CSV et téléchargement Excel `.xlsx`).
@@ -72,13 +72,21 @@ Réponse :
   "url": "https://www.google.com/maps/search/boulangerie+Paris",
   "limit": 5,
   "contacts": [
-    { "nom": "Le Grenier à Pain", "email": null, "telephone": "+33146064181" }
+    {
+      "nom": "Le Grenier à Pain",
+      "email": null,
+      "telephone": "+33146064181",
+      "emails": [],
+      "telephones": ["+33146064181"]
+    }
   ],
   "durationMs": 25803
 }
 ```
 
 Pour un site ou une fiche lieu, `mode` vaut `"prospect"` et `contacts` contient un seul élément.
+
+Chaque contact expose `email`/`telephone` (première valeur trouvée ou `null`, pour compatibilité) ainsi que `emails`/`telephones` contenant toutes les valeurs trouvées et dédupliquées. Dans l'interface, toutes les valeurs sont affichées dans le tableau et reprises dans les exports CSV/Excel (séparées par `; `).
 
 ## Fichiers principaux
 

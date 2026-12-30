@@ -548,11 +548,45 @@ async function scrapeProspect({ url } = {}) {
       emails.push(email);
     }
 
+    const telephones = extractPhones(html, decoded, text, jsonLd.phones);
+
     return {
       name: extractName(html, jsonLd.names),
       email: emails[0] || '',
-      telephone: extractPhones(html, decoded, text, jsonLd.phones)[0] || '',
+      emails,
+      telephone: telephones[0] || '',
+      telephones,
     };
+  }
+
+  function mergeEmails(...lists) {
+    const seen = new Set();
+    const merged = [];
+    for (const list of lists) {
+      for (const email of list || []) {
+        if (!email) continue;
+        const key = email.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(email);
+      }
+    }
+    return merged;
+  }
+
+  function mergeTelephones(...lists) {
+    const seen = new Set();
+    const merged = [];
+    for (const list of lists) {
+      for (const telephone of list || []) {
+        if (!telephone) continue;
+        const key = telephone.replace(/\D/g, '') || telephone;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(telephone);
+      }
+    }
+    return merged;
   }
 
   const firstPage = await fetchHtml(target.href);
@@ -560,11 +594,11 @@ async function scrapeProspect({ url } = {}) {
   const mapsMode = isGoogleMapsUrl(target) || isGoogleMapsUrl(new URL(firstPage.finalUrl));
 
   let name = first.name || (mapsMode ? nameFromMapsUrl(firstPage.finalUrl) : '');
-  let email = first.email;
-  let telephone = first.telephone;
+  let emails = first.emails;
+  let telephones = first.telephones;
 
   // Deuxième requête ciblée si des informations manquent.
-  if (!email || !telephone || (mapsMode && !name)) {
+  if (emails.length === 0 || telephones.length === 0 || (mapsMode && !name)) {
     const decodedFirst = decodeEntities(firstPage.html);
     const fallbackUrl = mapsMode
       ? findWebsiteLink(firstPage.html, decodedFirst, firstPage.finalUrl)
@@ -577,8 +611,8 @@ async function scrapeProspect({ url } = {}) {
         if (!name) {
           name = second.name || (mapsMode ? nameFromMapsUrl(secondPage.finalUrl) : '');
         }
-        if (!email) email = second.email;
-        if (!telephone) telephone = second.telephone;
+        emails = mergeEmails(emails, second.emails);
+        telephones = mergeTelephones(telephones, second.telephones);
       } catch {
         // page secondaire inaccessible : on garde les résultats de la première page
       }
@@ -587,8 +621,10 @@ async function scrapeProspect({ url } = {}) {
 
   return {
     nom: name || null,
-    email: email || null,
-    telephone: telephone || null,
+    email: emails[0] || null,
+    telephone: telephones[0] || null,
+    emails,
+    telephones,
   };
 }
 

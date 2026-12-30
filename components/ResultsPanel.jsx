@@ -19,27 +19,47 @@ import {
 
 const PAGE_SIZE = 10;
 
+function contactEmails(contact) {
+  const list =
+    Array.isArray(contact?.emails) && contact.emails.length > 0
+      ? contact.emails
+      : contact?.email
+        ? [contact.email]
+        : [];
+  return [...new Set(list.filter(Boolean))];
+}
+
+function contactTelephones(contact) {
+  const list =
+    Array.isArray(contact?.telephones) && contact.telephones.length > 0
+      ? contact.telephones
+      : contact?.telephone
+        ? [contact.telephone]
+        : [];
+  return [...new Set(list.filter(Boolean))];
+}
+
 const CONTACT_FILTERS = [
   { id: 'all', label: 'Tous', matches: () => true },
   {
     id: 'both',
     label: 'Email + téléphone',
-    matches: (contact) => Boolean(contact.email) && Boolean(contact.telephone),
+    matches: (contact) => contactEmails(contact).length > 0 && contactTelephones(contact).length > 0,
   },
   {
     id: 'email',
     label: 'Email uniquement',
-    matches: (contact) => Boolean(contact.email) && !contact.telephone,
+    matches: (contact) => contactEmails(contact).length > 0 && contactTelephones(contact).length === 0,
   },
   {
     id: 'phone',
     label: 'Téléphone uniquement',
-    matches: (contact) => !contact.email && Boolean(contact.telephone),
+    matches: (contact) => contactEmails(contact).length === 0 && contactTelephones(contact).length > 0,
   },
   {
     id: 'none',
     label: 'Sans coordonnées',
-    matches: (contact) => !contact.email && !contact.telephone,
+    matches: (contact) => contactEmails(contact).length === 0 && contactTelephones(contact).length === 0,
   },
 ];
 
@@ -107,7 +127,13 @@ function exportCsv(result) {
   const lines = [
     ['Nom', 'Email', 'Telephone'].map(escapeCell).join(';'),
     ...contacts.map((contact) =>
-      [contact.nom, contact.email, contact.telephone].map(escapeCell).join(';')
+      [
+        contact.nom,
+        contactEmails(contact).join('; ') || null,
+        contactTelephones(contact).join('; ') || null,
+      ]
+        .map(escapeCell)
+        .join(';')
     ),
   ];
 
@@ -164,17 +190,21 @@ async function exportExcel(result) {
     return cell;
   };
 
-  const rows = contacts.map((contact, index) => [
-    contact.nom
-      ? dataCell(contact.nom, index, { bold: true })
-      : dataCell('Nom non renseigné', index, { missing: true }),
-    contact.email
-      ? dataCell(contact.email, index)
-      : dataCell('Non trouvé', index, { missing: true }),
-    contact.telephone
-      ? dataCell(contact.telephone, index)
-      : dataCell('Non trouvé', index, { missing: true }),
-  ]);
+  const rows = contacts.map((contact, index) => {
+    const emails = contactEmails(contact);
+    const telephones = contactTelephones(contact);
+    return [
+      contact.nom
+        ? dataCell(contact.nom, index, { bold: true })
+        : dataCell('Nom non renseigné', index, { missing: true }),
+      emails.length > 0
+        ? dataCell(emails.join('; '), index)
+        : dataCell('Non trouvé', index, { missing: true }),
+      telephones.length > 0
+        ? dataCell(telephones.join('; '), index)
+        : dataCell('Non trouvé', index, { missing: true }),
+    ];
+  });
 
   const fileName = `contacts-${new Date().toISOString().slice(0, 10)}.xlsx`;
 
@@ -239,32 +269,71 @@ function MissingValue() {
   );
 }
 
-function ContactValue({ value, href, copyKey, copiedKey, onCopy }) {
-  if (!value) return <MissingValue />;
+function ContactValues({ values, href, keyPrefix, copiedKey, onCopy }) {
+  const [expanded, setExpanded] = useState(false);
 
-  const isCopied = copiedKey === copyKey;
+  if (!values || values.length === 0) return <MissingValue />;
+
+  const isMultiple = values.length > 1;
+  const kindLabel = href === 'mailto' ? 'e-mails' : 'numéros';
+  const displayedValues = isMultiple && !expanded ? values.slice(0, 1) : values;
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <a
-        href={`${href}:${value}`}
-        className="min-w-0 break-words text-sm font-medium text-ink underline decoration-ink/20 decoration-1 underline-offset-4 transition hover:decoration-ink/70"
-      >
-        {value}
-      </a>
-      <button
-        type="button"
-        onClick={() => onCopy(value, copyKey)}
-        aria-label={isCopied ? 'Valeur copiée' : `Copier ${value}`}
-        title={isCopied ? 'Copié !' : 'Copier'}
-        className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          isCopied
-            ? 'border-[#4d7c0f]/20 bg-[#ecfccb] text-[#3f6212]'
-            : 'border-transparent text-ink-muted hover:border-ink/10 hover:bg-paper hover:text-ink'
-        }`}
-      >
-        {isCopied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-      </button>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {isMultiple && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex w-fit items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+            <span className="tabular-nums text-ink">{values.length}</span>
+            {kindLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => setExpanded((open) => !open)}
+            aria-expanded={expanded}
+            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-ink-muted underline decoration-ink/20 decoration-1 underline-offset-4 transition hover:text-ink hover:decoration-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            {expanded ? 'Voir moins' : 'Voir plus'}
+            <ChevronDownIcon
+              className={`size-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+      )}
+      <div className={isMultiple ? 'flex flex-col gap-1.5' : 'flex min-w-0 items-center gap-1.5'}>
+        {displayedValues.map((value, valueIndex) => {
+          const copyKey = `${keyPrefix}-${valueIndex}`;
+          const isCopied = copiedKey === copyKey;
+          return (
+            <div key={value} className="flex min-w-0 items-center gap-1.5">
+              <a
+                href={`${href}:${value}`}
+                className="min-w-0 break-words text-sm font-medium leading-5 text-ink underline decoration-ink/20 decoration-1 underline-offset-4 transition hover:decoration-ink/70"
+              >
+                {value}
+              </a>
+              <button
+                type="button"
+                onClick={() => onCopy(value, copyKey)}
+                aria-label={isCopied ? 'Valeur copiée' : `Copier ${value}`}
+                title={isCopied ? 'Copié !' : 'Copier'}
+                className={`inline-flex shrink-0 items-center justify-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                  isMultiple ? 'size-7' : 'size-8'
+                } ${
+                  isCopied
+                    ? 'border-[#4d7c0f]/20 bg-[#ecfccb] text-[#3f6212]'
+                    : 'border-transparent text-ink-muted hover:border-ink/10 hover:bg-paper hover:text-ink'
+                }`}
+              >
+                {isCopied ? (
+                  <CheckIcon className={isMultiple ? 'size-3.5' : 'size-4'} />
+                ) : (
+                  <CopyIcon className={isMultiple ? 'size-3.5' : 'size-4'} />
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -277,7 +346,9 @@ export default function ResultsPanel({ result }) {
   const [filter, setFilter] = useState('all');
   const [sortDirection, setSortDirection] = useState('asc');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showFloatingActions, setShowFloatingActions] = useState(false);
   const copyTimer = useRef(null);
+  const headerActionsRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -291,6 +362,20 @@ export default function ResultsPanel({ result }) {
     setFilter('all');
     setSortDirection('asc');
     setFiltersOpen(false);
+    setShowFloatingActions(false);
+  }, [result]);
+
+  useEffect(() => {
+    const node = headerActionsRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowFloatingActions(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
   }, [result]);
 
   function handleFilterChange(nextFilter) {
@@ -356,8 +441,8 @@ export default function ResultsPanel({ result }) {
     }
   }
 
-  const withEmail = contacts.filter((contact) => Boolean(contact.email)).length;
-  const withPhone = contacts.filter((contact) => Boolean(contact.telephone)).length;
+  const withEmail = contacts.filter((contact) => contactEmails(contact).length > 0).length;
+  const withPhone = contacts.filter((contact) => contactTelephones(contact).length > 0).length;
   const plural = total > 1 ? 's' : '';
   const isSearch = result.mode === 'search';
   const duration = formatDuration(result.durationMs);
@@ -384,7 +469,7 @@ export default function ResultsPanel({ result }) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div ref={headerActionsRef} className="flex flex-wrap items-center gap-2.5">
           {duration && (
             <span className="inline-flex h-10 items-center rounded-full border border-ink/10 bg-white/60 px-4 text-xs font-medium text-ink-muted">
               Terminé en {duration}
@@ -594,6 +679,8 @@ export default function ResultsPanel({ result }) {
                   const index = startIndex + pageIndex;
                   const avatar = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
                   const name = contact.nom || '';
+                  const emails = contactEmails(contact);
+                  const telephones = contactTelephones(contact);
                   return (
                     <tr
                       key={`${index}-${name}`}
@@ -624,19 +711,19 @@ export default function ResultsPanel({ result }) {
                         </div>
                       </td>
                       <td className="max-w-[360px] px-4 py-4 align-middle">
-                        <ContactValue
-                          value={contact.email}
+                        <ContactValues
+                          values={emails}
                           href="mailto"
-                          copyKey={`${index}-email`}
+                          keyPrefix={`${index}-email`}
                           copiedKey={copiedKey}
                           onCopy={handleCopy}
                         />
                       </td>
                       <td className="px-4 py-4 align-middle">
-                        <ContactValue
-                          value={contact.telephone}
+                        <ContactValues
+                          values={telephones}
                           href="tel"
-                          copyKey={`${index}-phone`}
+                          keyPrefix={`${index}-phone`}
                           copiedKey={copiedKey}
                           onCopy={handleCopy}
                         />
@@ -709,6 +796,38 @@ export default function ResultsPanel({ result }) {
           <span>Pages publiques uniquement · à vérifier avant utilisation</span>
         </div>
       </div>
+
+      {showFloatingActions && (
+        <div className="animate-float-toolbar fixed inset-x-4 bottom-4 z-40 flex items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-white/90 p-2 shadow-[0_24px_50px_-24px_rgba(24,26,21,0.55)] backdrop-blur-md sm:inset-x-auto sm:bottom-6 sm:right-6">
+          <button
+            type="button"
+            onClick={() => exportCsv(result)}
+            disabled={total === 0}
+            aria-label="Exporter en CSV"
+            title="Exporter en CSV"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+          >
+            <DownloadIcon className="size-4" />
+            CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleExcelExport}
+            disabled={total === 0 || exportingExcel}
+            aria-busy={exportingExcel}
+            aria-label="Télécharger en Excel"
+            title="Télécharger la liste au format Excel (.xlsx)"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(24,26,21,0.9)] transition hover:bg-[#282b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+          >
+            {exportingExcel ? (
+              <SpinnerIcon className="size-4" />
+            ) : (
+              <FileSpreadsheetIcon className="size-4 text-accent" />
+            )}
+            {exportingExcel ? 'Création…' : 'Excel'}
+          </button>
+        </div>
+      )}
 
       <span className="sr-only" role="status" aria-live="polite">
         {copiedKey ? 'Valeur copiée dans le presse-papiers.' : ''}
