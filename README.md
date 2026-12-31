@@ -86,7 +86,7 @@ Réponse :
 
 Pour un site ou une fiche lieu, `mode` vaut `"prospect"` et `contacts` contient un seul élément.
 
-Chaque contact expose `email`/`telephone` (première valeur trouvée ou `null`, pour compatibilité) ainsi que `emails`/`telephones` contenant toutes les valeurs trouvées et dédupliquées. Dans l'interface, toutes les valeurs sont affichées dans le tableau et reprises dans les exports CSV/Excel (séparées par `; `).
+Chaque contact expose `email`/`telephone` (première valeur trouvée ou `null`, pour compatibilité) ainsi que `emails`/`telephones` contenant jusqu'à 6 valeurs trouvées et dédupliquées. Dans l'interface, toutes les valeurs sont affichées dans le tableau et reprises dans les exports CSV/Excel (séparées par `; `).
 
 ## Fichiers principaux
 

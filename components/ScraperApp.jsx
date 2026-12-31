@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import ResultsPanel from './ResultsPanel';
+import ThemeToggle from './ThemeToggle';
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -83,18 +84,18 @@ function LoadingPanel({ url, elapsed, isSearch }) {
             </span>
           </p>
         </div>
-        <span className="inline-flex h-10 w-fit shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-white/70 px-4 text-xs font-semibold tabular-nums text-ink">
+        <span className="inline-flex h-10 w-fit shrink-0 items-center gap-2 rounded-full border border-ink/10 bg-surface/70 px-4 text-xs font-semibold tabular-nums text-ink">
           <SpinnerIcon className="size-4" />
           {formatElapsed(elapsed)}
         </span>
       </div>
 
-      <div className="relative mt-6 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white/80 shadow-[0_36px_80px_-56px_rgba(24,26,21,0.55)]">
+      <div className="relative mt-6 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface/80 shadow-[0_36px_80px_-56px_rgba(20,27,52,0.55)]">
         <div className="absolute inset-x-0 top-0 h-[3px] overflow-hidden" aria-hidden="true">
           <div className="animate-scan h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-ink to-transparent" />
         </div>
 
-        <div className="grid grid-cols-[40px_minmax(0,1.4fr)_minmax(0,1fr)] gap-4 border-b border-ink/10 bg-[#faf8f2] px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted lg:grid-cols-[40px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+        <div className="grid grid-cols-[40px_minmax(0,1.4fr)_minmax(0,1fr)] gap-4 border-b border-ink/10 bg-surface-soft px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted lg:grid-cols-[40px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
           <span>#</span>
           <span>Nom du contact</span>
           <span>Adresse e-mail</span>
@@ -228,7 +229,7 @@ export default function ScraperApp() {
             aria-label="Prospecteur, retour en haut de page"
             className="inline-flex items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            <span className="flex size-10 items-center justify-center rounded-[14px] bg-ink text-accent shadow-[0_10px_20px_-10px_rgba(24,26,21,0.8)]">
+            <span className="flex size-10 items-center justify-center rounded-[14px] bg-primary text-secondary shadow-[0_10px_20px_-10px_rgba(49,77,200,0.7)]">
               <LogoMark className="size-6" />
             </span>
             <span className="text-[17px] font-semibold tracking-[-0.025em] text-ink">
@@ -236,10 +237,13 @@ export default function ScraperApp() {
             </span>
           </a>
 
-          <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white/55 px-3.5 py-1.5 text-xs font-medium text-ink-muted backdrop-blur-sm">
-            <span className="size-1.5 rounded-full bg-[#6d9b21]" />
-            Web &amp; Google Maps
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-surface/55 px-3.5 py-1.5 text-xs font-medium text-ink-muted backdrop-blur-sm">
+              <span className="size-1.5 rounded-full bg-secondary" />
+              Web &amp; Google Maps
+            </span>
+            <ThemeToggle />
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 sm:px-8">
@@ -272,7 +276,7 @@ export default function ScraperApp() {
                     Nom
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-[#6d9b21]" />
+                    <span className="size-1.5 rounded-full bg-secondary" />
                     E-mail
                   </span>
                   <span className="inline-flex items-center gap-1.5">
@@ -286,7 +290,7 @@ export default function ScraperApp() {
 
           <section
             aria-labelledby="form-title"
-            className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-white/85 p-5 shadow-[0_36px_80px_-52px_rgba(24,26,21,0.5)] backdrop-blur-md sm:p-7 lg:p-8"
+            className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-surface/85 p-5 shadow-[0_36px_80px_-52px_rgba(20,27,52,0.5)] backdrop-blur-md sm:p-7 lg:p-8"
           >
             <div
               aria-hidden="true"
@@ -369,7 +373,7 @@ export default function ScraperApp() {
                   <div
                     id="form-error"
                     role="alert"
-                    className="mt-5 flex items-start gap-3 rounded-2xl border border-[#c2410c]/20 bg-[#fff4ec] px-4 py-3.5 text-sm text-[#9a3412]"
+                    className="mt-5 flex items-start gap-3 rounded-2xl border border-danger/20 bg-danger-bg px-4 py-3.5 text-sm text-danger-text"
                   >
                     <AlertIcon className="mt-0.5 size-[18px] shrink-0" />
                     <p className="leading-6">{error}</p>
@@ -384,7 +388,7 @@ export default function ScraperApp() {
                         type="button"
                         onClick={() => fillMapsExample(example.url)}
                         disabled={loading}
-                        className="group inline-flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-white/60 px-3.5 py-2 text-left text-xs font-medium text-ink-muted transition hover:border-ink/25 hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50"
+                        className="group inline-flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-surface/60 px-3.5 py-2 text-left text-xs font-medium text-ink-muted transition hover:border-ink/25 hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50"
                       >
                         <span className="size-1.5 shrink-0 rounded-full bg-accent ring-1 ring-ink/25" />
                         Essayer : {example.label}
@@ -396,7 +400,7 @@ export default function ScraperApp() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-ink px-7 text-sm font-semibold tracking-[-0.01em] text-white shadow-[0_18px_35px_-20px_rgba(24,26,21,0.85)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#282b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-0 disabled:pointer-events-none disabled:opacity-65 sm:w-auto"
+                    className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-7 text-sm font-semibold tracking-[-0.01em] text-white shadow-[0_18px_35px_-20px_rgba(49,77,200,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:translate-y-0 disabled:pointer-events-none disabled:opacity-65 sm:w-auto"
                   >
                     {loading ? (
                       <SpinnerIcon className="size-4" />

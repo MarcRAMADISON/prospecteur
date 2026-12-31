@@ -18,6 +18,7 @@ import {
 } from './icons';
 
 const PAGE_SIZE = 10;
+const MAX_CONTACT_VALUES = 6;
 
 function contactEmails(contact) {
   const list =
@@ -26,7 +27,14 @@ function contactEmails(contact) {
       : contact?.email
         ? [contact.email]
         : [];
-  return [...new Set(list.filter(Boolean))];
+  return [...new Set(list.filter(Boolean))].slice(0, MAX_CONTACT_VALUES);
+}
+
+function phoneDedupeKey(value) {
+  const raw = String(value || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return raw;
+  return digits.length >= 9 ? digits.slice(-9) : digits;
 }
 
 function contactTelephones(contact) {
@@ -36,7 +44,16 @@ function contactTelephones(contact) {
       : contact?.telephone
         ? [contact.telephone]
         : [];
-  return [...new Set(list.filter(Boolean))];
+  const seen = new Set();
+  const unique = [];
+  for (const value of list) {
+    if (!value) continue;
+    const key = phoneDedupeKey(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(value);
+  }
+  return unique.slice(0, MAX_CONTACT_VALUES);
 }
 
 const CONTACT_FILTERS = [
@@ -161,11 +178,11 @@ async function exportExcel(result) {
     fontWeight: 'bold',
     fontSize: 11,
     textColor: '#FFFFFF',
-    backgroundColor: '#181A15',
+    backgroundColor: '#314DC8',
     align: 'left',
     alignVertical: 'center',
     height: 26,
-    borderColor: '#181A15',
+    borderColor: '#314DC8',
     borderStyle: 'thin',
   });
 
@@ -233,8 +250,8 @@ function StatCard({ icon, label, value, detail, highlight = false }) {
     <div
       className={`flex items-center gap-4 rounded-2xl border px-4 py-4 sm:px-5 ${
         highlight
-          ? 'border-ink bg-ink text-white shadow-[0_24px_45px_-32px_rgba(24,26,21,0.9)]'
-          : 'border-ink/10 bg-white/75 text-ink'
+          ? 'border-primary bg-primary text-white shadow-[0_24px_45px_-32px_rgba(49,77,200,0.6)]'
+          : 'border-ink/10 bg-surface/75 text-ink'
       }`}
     >
       <span
@@ -320,7 +337,7 @@ function ContactValues({ values, href, keyPrefix, copiedKey, onCopy }) {
                   isMultiple ? 'size-7' : 'size-8'
                 } ${
                   isCopied
-                    ? 'border-[#4d7c0f]/20 bg-[#ecfccb] text-[#3f6212]'
+                    ? 'border-success/20 bg-success-bg text-success-text'
                     : 'border-transparent text-ink-muted hover:border-ink/10 hover:bg-paper hover:text-ink'
                 }`}
               >
@@ -460,7 +477,7 @@ export default function ResultsPanel({ result }) {
             {total} contact{plural} trouvé{plural}
           </h2>
           <p className="mt-3 flex min-w-0 items-center gap-2.5 text-sm text-ink-muted">
-            <span className="inline-flex shrink-0 items-center rounded-full border border-ink/10 bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-ink/75">
+            <span className="inline-flex shrink-0 items-center rounded-full border border-ink/10 bg-surface/70 px-2.5 py-1 text-[11px] font-semibold text-ink/75">
               {isSearch ? 'Recherche Google Maps' : 'Site web'}
             </span>
             <span className="truncate" title={result.url}>
@@ -471,7 +488,7 @@ export default function ResultsPanel({ result }) {
 
         <div ref={headerActionsRef} className="flex flex-wrap items-center gap-2.5">
           {duration && (
-            <span className="inline-flex h-10 items-center rounded-full border border-ink/10 bg-white/60 px-4 text-xs font-medium text-ink-muted">
+            <span className="inline-flex h-10 items-center rounded-full border border-ink/10 bg-surface/60 px-4 text-xs font-medium text-ink-muted">
               Terminé en {duration}
             </span>
           )}
@@ -479,7 +496,7 @@ export default function ResultsPanel({ result }) {
             type="button"
             onClick={() => exportCsv(result)}
             disabled={total === 0}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/15 bg-white px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/15 bg-surface px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             <DownloadIcon className="size-4" />
             Exporter en CSV
@@ -490,7 +507,7 @@ export default function ResultsPanel({ result }) {
             disabled={total === 0 || exportingExcel}
             aria-busy={exportingExcel}
             title="Télécharger la liste au format Excel (.xlsx)"
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(24,26,21,0.9)] transition hover:bg-[#282b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             {exportingExcel ? (
               <SpinnerIcon className="size-4" />
@@ -505,7 +522,7 @@ export default function ResultsPanel({ result }) {
       {excelError && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-3 rounded-2xl border border-[#c2410c]/20 bg-[#fff4ec] px-4 py-3.5 text-sm text-[#9a3412]"
+          className="mt-4 flex items-start gap-3 rounded-2xl border border-danger/20 bg-danger-bg px-4 py-3.5 text-sm text-danger-text"
         >
           <AlertIcon className="mt-0.5 size-[18px] shrink-0" />
           <p className="leading-6">{excelError}</p>
@@ -540,11 +557,11 @@ export default function ResultsPanel({ result }) {
           onClick={() => setFiltersOpen((open) => !open)}
           aria-expanded={filtersOpen}
           aria-controls="contact-filters"
-          className="order-1 inline-flex h-9 items-center gap-2 rounded-full border border-ink/10 bg-white/70 px-3.5 text-xs font-semibold text-ink transition hover:border-ink/30 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
+          className="order-1 inline-flex h-9 items-center gap-2 rounded-full border border-ink/10 bg-surface/70 px-3.5 text-xs font-semibold text-ink transition hover:border-ink/30 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
         >
           <span>Filtres</span>
           {filter !== 'all' && (
-            <span className="max-w-[9rem] truncate rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="max-w-[9rem] truncate rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-white">
               {activeFilter.label}
             </span>
           )}
@@ -574,8 +591,8 @@ export default function ResultsPanel({ result }) {
                 aria-pressed={isActive}
                 className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                   isActive
-                    ? 'border-ink bg-ink text-white shadow-[0_14px_25px_-18px_rgba(24,26,21,0.9)]'
-                    : 'border-ink/10 bg-white/70 text-ink-muted hover:border-ink/30 hover:bg-white hover:text-ink'
+                    ? 'border-primary bg-primary text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)]'
+                    : 'border-ink/10 bg-surface/70 text-ink-muted hover:border-ink/30 hover:bg-surface hover:text-ink'
                 }`}
               >
                 {item.label}
@@ -597,7 +614,7 @@ export default function ResultsPanel({ result }) {
           <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-ink-muted">
             Tri
           </span>
-          <div className="inline-flex rounded-full border border-ink/10 bg-white/70 p-0.5">
+          <div className="inline-flex rounded-full border border-ink/10 bg-surface/70 p-0.5">
             {[
               { id: 'asc', label: 'A → Z' },
               { id: 'desc', label: 'Z → A' },
@@ -610,7 +627,7 @@ export default function ResultsPanel({ result }) {
                   onClick={() => handleSortChange(option.id)}
                   aria-pressed={isActive}
                   className={`inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                    isActive ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
+                    isActive ? 'bg-primary text-white' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {option.label}
@@ -621,8 +638,8 @@ export default function ResultsPanel({ result }) {
         </div>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white shadow-[0_36px_80px_-56px_rgba(24,26,21,0.55)]">
-        <p className="border-b border-ink/10 bg-[#faf8f2] px-5 py-2.5 text-[11px] font-medium text-ink-muted lg:hidden">
+      <div className="mt-3 overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface shadow-[0_36px_80px_-56px_rgba(20,27,52,0.55)]">
+        <p className="border-b border-ink/10 bg-surface-soft px-5 py-2.5 text-[11px] font-medium text-ink-muted lg:hidden">
           Faites glisser le tableau pour voir l’e-mail et le téléphone →
         </p>
         <div className="overflow-x-auto">
@@ -631,7 +648,7 @@ export default function ResultsPanel({ result }) {
               Liste des contacts extraits : nom, adresse e-mail et téléphone
             </caption>
             <thead>
-              <tr className="border-b border-ink/10 bg-[#faf8f2] text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
+              <tr className="border-b border-ink/10 bg-surface-soft text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
                 <th scope="col" className="w-16 px-6 py-4 font-semibold">
                   #
                 </th>
@@ -667,7 +684,7 @@ export default function ResultsPanel({ result }) {
                       <button
                         type="button"
                         onClick={() => handleFilterChange('all')}
-                        className="mt-4 inline-flex h-9 items-center rounded-full border border-ink/15 bg-white px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        className="mt-4 inline-flex h-9 items-center rounded-full border border-ink/15 bg-surface px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
                         Réinitialiser le filtre
                       </button>
@@ -681,10 +698,12 @@ export default function ResultsPanel({ result }) {
                   const name = contact.nom || '';
                   const emails = contactEmails(contact);
                   const telephones = contactTelephones(contact);
+                  const nameCopyKey = `${index}-name`;
+                  const isNameCopied = copiedKey === nameCopyKey;
                   return (
                     <tr
                       key={`${index}-${name}`}
-                      className="border-b border-ink/[0.07] transition-colors last:border-0 hover:bg-[#fbfaf5]"
+                      className="border-b border-ink/[0.07] transition-colors last:border-0 hover:bg-surface-hover"
                     >
                       <td className="px-6 py-4 align-middle text-xs font-medium tabular-nums text-ink-muted">
                         {String(index + 1).padStart(2, '0')}
@@ -699,12 +718,31 @@ export default function ResultsPanel({ result }) {
                             {getInitials(name)}
                           </span>
                           {name ? (
-                            <p
-                              className="max-w-[260px] truncate text-[15px] font-semibold tracking-[-0.01em] text-ink"
-                              title={name}
-                            >
-                              {name}
-                            </p>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <p
+                                className="max-w-[260px] truncate text-[15px] font-semibold tracking-[-0.01em] text-ink"
+                                title={name}
+                              >
+                                {name}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(name, nameCopyKey)}
+                                aria-label={isNameCopied ? 'Nom copié' : `Copier le nom ${name}`}
+                                title={isNameCopied ? 'Copié !' : 'Copier le nom'}
+                                className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                  isNameCopied
+                                    ? 'border-success/20 bg-success-bg text-success-text'
+                                    : 'border-transparent text-ink-muted hover:border-ink/10 hover:bg-paper hover:text-ink'
+                                }`}
+                              >
+                                {isNameCopied ? (
+                                  <CheckIcon className="size-4" />
+                                ) : (
+                                  <CopyIcon className="size-4" />
+                                )}
+                              </button>
+                            </div>
                           ) : (
                             <p className="text-sm italic text-ink-muted">Nom non renseigné</p>
                           )}
@@ -736,7 +774,7 @@ export default function ResultsPanel({ result }) {
           </table>
         </div>
         {visibleCount > 0 && (
-          <div className="flex flex-col gap-3 border-t border-ink/10 bg-white px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-t border-ink/10 bg-surface px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-ink-muted">
               Lignes <span className="font-medium tabular-nums text-ink">{rangeStart}</span> à{' '}
               <span className="font-medium tabular-nums text-ink">{rangeEnd}</span> sur{' '}
@@ -749,7 +787,7 @@ export default function ResultsPanel({ result }) {
                   onClick={() => setPage(Math.max(0, currentPage - 1))}
                   disabled={currentPage === 0}
                   aria-label="Page précédente"
-                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
+                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
                 >
                   <ChevronLeftIcon className="size-4" />
                 </button>
@@ -764,8 +802,8 @@ export default function ResultsPanel({ result }) {
                       aria-current={isActive ? 'page' : undefined}
                       className={`inline-flex size-9 items-center justify-center rounded-lg border text-xs font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                         isActive
-                          ? 'border-ink bg-ink text-white'
-                          : 'border-ink/15 text-ink hover:border-ink/40 hover:bg-[#fbfaf6]'
+                          ? 'border-primary bg-primary text-white'
+                          : 'border-ink/15 text-ink hover:border-ink/40 hover:bg-surface-soft'
                       }`}
                     >
                       {pageIndex + 1}
@@ -777,7 +815,7 @@ export default function ResultsPanel({ result }) {
                   onClick={() => setPage(Math.min(totalPages - 1, currentPage + 1))}
                   disabled={currentPage >= totalPages - 1}
                   aria-label="Page suivante"
-                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
+                  className="inline-flex size-9 items-center justify-center rounded-lg border border-ink/15 text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink/15 disabled:hover:bg-transparent"
                 >
                   <ChevronRightIcon className="size-4" />
                 </button>
@@ -785,7 +823,7 @@ export default function ResultsPanel({ result }) {
             )}
           </div>
         )}
-        <div className="flex flex-col gap-1.5 border-t border-ink/10 bg-[#fbfaf6] px-6 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1.5 border-t border-ink/10 bg-surface-soft px-6 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <span>
             {total === 0
               ? 'Aucun résultat à afficher'
@@ -798,14 +836,14 @@ export default function ResultsPanel({ result }) {
       </div>
 
       {showFloatingActions && (
-        <div className="animate-float-toolbar fixed inset-x-4 bottom-4 z-40 flex items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-white/90 p-2 shadow-[0_24px_50px_-24px_rgba(24,26,21,0.55)] backdrop-blur-md sm:inset-x-auto sm:bottom-6 sm:right-6">
+        <div className="animate-float-toolbar fixed inset-x-4 bottom-4 z-40 flex items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-surface/90 p-2 shadow-[0_24px_50px_-24px_rgba(20,27,52,0.55)] backdrop-blur-md sm:inset-x-auto sm:bottom-6 sm:right-6">
           <button
             type="button"
             onClick={() => exportCsv(result)}
             disabled={total === 0}
             aria-label="Exporter en CSV"
             title="Exporter en CSV"
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-[#fbfaf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-ink/15 bg-surface px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
           >
             <DownloadIcon className="size-4" />
             CSV
@@ -817,7 +855,7 @@ export default function ResultsPanel({ result }) {
             aria-busy={exportingExcel}
             aria-label="Télécharger en Excel"
             title="Télécharger la liste au format Excel (.xlsx)"
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(24,26,21,0.9)] transition hover:bg-[#282b23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
           >
             {exportingExcel ? (
               <SpinnerIcon className="size-4" />

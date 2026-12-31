@@ -65,7 +65,18 @@ async function launchBrowser() {
 
   const options = {
     headless: isHeadlessEnabled(),
-    args: ['--disable-blink-features=AutomationControlled', '--lang=fr-FR'],
+    args: [
+      '--disable-blink-features=AutomationControlled',
+      '--lang=fr-FR',
+      '--blink-settings=imagesEnabled=false',
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--disable-default-apps',
+      '--disable-extensions',
+      '--disable-sync',
+      '--mute-audio',
+      '--no-first-run',
+    ],
   };
 
   const executablePath = findBrowserExecutable();
@@ -98,19 +109,33 @@ async function launchBrowser() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function dismissConsent(page) {
-  const buttons = page.getByRole('button', { name: /^(tout accepter|j'accepte|accepter tout|accept all|i agree|accepter)$/i });
   try {
-    const count = await buttons.count();
-    for (let i = 0; i < Math.min(count, 5); i++) {
-      const button = buttons.nth(i);
-      if (await button.isVisible().catch(() => false)) {
-        await button.click({ timeout: 3000 }).catch(() => {});
-        await sleep(1200);
+    const clicked = await page.evaluate(() => {
+      const pattern = /^(tout accepter|j'accepte|accepter tout|accept all|i agree|accepter)$/i;
+      const candidates = document.querySelectorAll(
+        'button, [role="button"], input[type="button"], input[type="submit"]'
+      );
+      for (const element of candidates) {
+        const label = (
+          element.textContent ||
+          element.value ||
+          element.getAttribute('aria-label') ||
+          ''
+        ).trim();
+        if (!pattern.test(label)) continue;
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        element.click();
         return true;
       }
+      return false;
+    });
+    if (clicked) {
+      await sleep(300);
+      return true;
     }
   } catch {
-    // pas de bannière de consentement
+    // pas de bannière de consentement ou page en cours de navigation
   }
   return false;
 }

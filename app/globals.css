@@ -1,18 +1,88 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --c-paper: #f3f5fb;
+  --c-paper-deep: #e7ecf7;
+  --c-surface: #ffffff;
+  --c-surface-soft: #f7f9fd;
+  --c-surface-hover: #eef3fb;
+  --c-field: #fbfcff;
+  --c-ink: #141b34;
+  --c-ink-muted: #5c6683;
+  --c-primary: #314dc8;
+  --c-primary-hover: #263da6;
+  --c-secondary: #58b9e2;
+  --c-accent: #58b9e2;
+  --c-accent-soft: #d9eef9;
+  --c-danger: #c2410c;
+  --c-danger-bg: #fff4ec;
+  --c-danger-text: #9a3412;
+  --c-success: #4d7c0f;
+  --c-success-bg: #ecfccb;
+  --c-success-text: #3f6212;
+  --c-backdrop-top: #f7f9fe;
+  --c-backdrop-bottom: #edf1fa;
+  --c-glow-accent: rgba(88, 185, 226, 0.3);
+  --c-glow-soft: rgba(255, 255, 255, 0.85);
+  --c-grid: rgba(20, 27, 52, 0.055);
+}
+
+.dark {
+  color-scheme: dark;
+  --c-paper: #0a0f1e;
+  --c-paper-deep: #0e1528;
+  --c-surface: #11182c;
+  --c-surface-soft: #161f36;
+  --c-surface-hover: #1a2540;
+  --c-field: #0f1629;
+  --c-ink: #ecf1fb;
+  --c-ink-muted: #98a4c2;
+  --c-primary: #314dc8;
+  --c-primary-hover: #3f5ddf;
+  --c-secondary: #58b9e2;
+  --c-accent: #58b9e2;
+  --c-accent-soft: #143247;
+  --c-danger: #fb923c;
+  --c-danger-bg: #2a1610;
+  --c-danger-text: #fdba74;
+  --c-success: #4ade80;
+  --c-success-bg: #14351f;
+  --c-success-text: #86efac;
+  --c-backdrop-top: #0c1224;
+  --c-backdrop-bottom: #080c18;
+  --c-glow-accent: rgba(88, 185, 226, 0.16);
+  --c-glow-soft: rgba(49, 77, 200, 0.2);
+  --c-grid: rgba(226, 234, 255, 0.06);
+}
+
 @theme {
-  --color-paper: #f3f0e8;
-  --color-paper-deep: #e9e4d8;
-  --color-ink: #181a15;
-  --color-ink-muted: #63675b;
-  --color-accent: #ccf25f;
-  --color-accent-soft: #eaf8c4;
   --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }
 
-:root {
-  color-scheme: light;
+@theme inline {
+  --color-paper: var(--c-paper);
+  --color-paper-deep: var(--c-paper-deep);
+  --color-surface: var(--c-surface);
+  --color-surface-soft: var(--c-surface-soft);
+  --color-surface-hover: var(--c-surface-hover);
+  --color-field: var(--c-field);
+  --color-ink: var(--c-ink);
+  --color-ink-muted: var(--c-ink-muted);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-secondary: var(--c-secondary);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-danger-text: var(--c-danger-text);
+  --color-success: var(--c-success);
+  --color-success-bg: var(--c-success-bg);
+  --color-success-text: var(--c-success-text);
 }
 
 html {
@@ -20,22 +90,22 @@ html {
 }
 
 body {
-  background-color: var(--color-paper);
-  color: var(--color-ink);
+  background-color: var(--c-paper);
+  color: var(--c-ink);
   font-family: var(--font-sans);
 }
 
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-ink);
+  background: var(--c-accent);
+  color: #0a1020;
 }
 
 .page-backdrop {
   position: relative;
   background:
-    radial-gradient(ellipse 55% 45% at 88% 0%, rgba(204, 242, 95, 0.32), transparent 68%),
-    radial-gradient(ellipse 45% 40% at 2% 18%, rgba(255, 255, 255, 0.85), transparent 70%),
-    linear-gradient(180deg, #f7f4ed 0%, #f1ede4 100%);
+    radial-gradient(ellipse 55% 45% at 88% 0%, var(--c-glow-accent), transparent 68%),
+    radial-gradient(ellipse 45% 40% at 2% 18%, var(--c-glow-soft), transparent 70%),
+    linear-gradient(180deg, var(--c-backdrop-top) 0%, var(--c-backdrop-bottom) 100%);
 }
 
 .page-backdrop::before {
@@ -44,8 +114,8 @@ body {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(24, 26, 21, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 26, 21, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, var(--c-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--c-grid) 1px, transparent 1px);
   background-size: 76px 76px;
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 68%);
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 68%);
@@ -61,7 +131,7 @@ body {
   }
 
   .field-input {
-    @apply block h-14 w-full rounded-2xl border border-ink/15 bg-[#fbfaf6] px-4 text-[15px] text-ink outline-none transition duration-200 placeholder:text-ink-muted/55 hover:border-ink/30 focus:border-ink/60 focus:bg-white focus:ring-4 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply block h-14 w-full rounded-2xl border border-ink/15 bg-field px-4 text-[15px] text-ink outline-none transition duration-200 placeholder:text-ink-muted/55 hover:border-ink/30 focus:border-primary focus:bg-surface focus:ring-4 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60;
   }
 }
 

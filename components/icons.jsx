@@ -186,3 +186,20 @@ export function LockIcon({ className = '' }) {
     </svg>
   );
 }
+
+export function SunIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" {...baseProps}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" {...baseProps}>
+      <path d="M20.2 14.2A8.6 8.6 0 0 1 9.8 3.8a8.6 8.6 0 1 0 10.4 10.4Z" />
+    </svg>
+  );
+}

@@ -1,12 +1,28 @@
 const { launchBrowser, dismissConsent, sleep } = require('./browser');
 
+// Nombre maximum d'e-mails et de téléphones conservés par contact.
+const MAX_CONTACT_VALUES = 6;
+
+/**
+ * Clé de déduplication d'un téléphone : les 9 derniers chiffres suffisent pour
+ * considérer deux écritures comme un même numéro (ex. 06 12 34 56 78 et
+ * +33 6 12 34 56 78). Les numéros plus courts sont comparés en entier.
+ */
+function phoneDedupeKey(value) {
+  const raw = String(value || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return raw;
+  return digits.length >= 9 ? digits.slice(-9) : digits;
+}
+
 /**
  * Scrape une URL de site web ou Google Maps et retourne les informations du prospect.
  *
  * @param {{ url: string }} input - objet contenant l'URL à scraper
+ * @param {{ browser?: object|null, timeoutMs?: number, totalTimeoutMs?: number, skipPhoneFallback?: boolean }} [options]
  * @returns {Promise<{ nom: string|null, email: string|null, telephone: string|null }>}
  */
-async function scrapeProspect({ url } = {}) {
+async function scrapeProspect({ url } = {}, options = {}) {
   if (typeof url !== 'string' || !url.trim()) {
     throw new TypeError("Paramètre attendu : un objet { url: 'https://...' }");
   }
@@ -19,6 +35,28 @@ async function scrapeProspect({ url } = {}) {
   }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') {
     throw new TypeError('Seules les URL http(s) sont prises en charge');
+  }
+
+  const {
+    browser: sharedBrowser = null,
+    timeoutMs = 15000,
+    totalTimeoutMs = 0,
+    skipPhoneFallback = false,
+  } = options || {};
+  const deadline = totalTimeoutMs > 0 ? Date.now() + totalTimeoutMs : null;
+
+  function remainingTimeout() {
+    if (!deadline) return timeoutMs;
+    return Math.max(0, Math.min(timeoutMs, deadline - Date.now()));
+  }
+
+  function makeTimeoutError(ms) {
+    const seconds = Math.max(1, Math.round(ms / 1000));
+    const error = new Error(
+      `Délai dépassé : le site n’a pas répondu à temps (${seconds} s). Réessayez ou vérifiez l’URL.`
+    );
+    error.code = 'ETIMEDOUT';
+    return error;
   }
 
   const HEADERS = {
@@ -56,8 +94,9 @@ async function scrapeProspect({ url } = {}) {
     );
   }
 
-  async function fetchHtmlWithBrowser(u) {
-    const browser = await launchBrowser();
+  async function fetchHtmlWithBrowser(u, browserOverride = null) {
+    const browser = browserOverride || (await launchBrowser());
+    const ownsBrowser = !browserOverride;
     try {
       const context = await browser.newContext({
         locale: 'fr-FR',
@@ -65,26 +104,35 @@ async function scrapeProspect({ url } = {}) {
         userAgent: HEADERS['user-agent'],
         extraHTTPHeaders: { 'accept-language': HEADERS['accept-language'] },
       });
-      const page = await context.newPage();
-      const response = await page.goto(u, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      if (response && response.status() >= 400) {
-        const error = new Error(`HTTP ${response.status()}`);
-        error.httpStatus = response.status();
-        throw error;
+      try {
+        const page = await context.newPage();
+        const browserTimeout = remainingTimeout();
+        if (browserTimeout <= 0) throw makeTimeoutError(totalTimeoutMs || timeoutMs);
+        const response = await page.goto(u, {
+          waitUntil: 'domcontentloaded',
+          timeout: Math.max(1000, Math.min(30000, Math.round(browserTimeout))),
+        });
+        if (response && response.status() >= 400) {
+          const error = new Error(`HTTP ${response.status()}`);
+          error.httpStatus = response.status();
+          throw error;
+        }
+        await dismissConsent(page);
+        await sleep(800);
+        const html = await page.content();
+        const finalUrl = page.url();
+        return { html, finalUrl };
+      } finally {
+        await context.close().catch(() => {});
       }
-      await dismissConsent(page);
-      await sleep(1500);
-      const html = await page.content();
-      const finalUrl = page.url();
-      return { html, finalUrl };
     } finally {
-      await browser.close().catch(() => {});
+      if (ownsBrowser) await browser.close().catch(() => {});
     }
   }
 
-  async function tryBrowserFetch(u) {
+  async function tryBrowserFetch(u, browserOverride = null) {
     try {
-      const page = await fetchHtmlWithBrowser(u);
+      const page = await fetchHtmlWithBrowser(u, browserOverride);
       if (!page || looksLikeChallenge(page.html)) return null;
       return page;
     } catch {
@@ -92,21 +140,23 @@ async function scrapeProspect({ url } = {}) {
     }
   }
 
-  async function fetchHtml(u) {
+  async function fetchHtml(u, browserOverride = null) {
+    const timeout = remainingTimeout();
+    if (timeout <= 0) throw makeTimeoutError(totalTimeoutMs || timeoutMs);
+
     let res;
     try {
       res = await fetch(u, {
         headers: HEADERS,
         redirect: 'follow',
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(Math.max(1, Math.round(timeout))),
       });
     } catch (error) {
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-        const timeoutError = new Error(
-          'Délai dépassé : le site n’a pas répondu à temps (15 s). Réessayez ou vérifiez l’URL.'
-        );
-        timeoutError.code = 'ETIMEDOUT';
-        throw timeoutError;
+        throw makeTimeoutError(timeout);
+      }
+      if (remainingTimeout() <= 0) {
+        throw makeTimeoutError(totalTimeoutMs || timeoutMs);
       }
       const networkError = new Error(
         'Impossible de joindre le site : vérifiez l’URL et votre connexion Internet.'
@@ -118,7 +168,7 @@ async function scrapeProspect({ url } = {}) {
       const status = res.status;
       // Site protégé contre les requêtes simples : on retente avec un vrai navigateur.
       if (status === 401 || status === 403 || status === 429) {
-        const viaBrowser = await tryBrowserFetch(u);
+        const viaBrowser = await tryBrowserFetch(u, browserOverride);
         if (viaBrowser) return viaBrowser;
       }
       const error = new Error(httpErrorMessage(status));
@@ -144,7 +194,7 @@ async function scrapeProspect({ url } = {}) {
 
     // Page de challenge anti-bot servie en HTTP 200 : repli navigateur.
     if (looksLikeChallenge(html)) {
-      const viaBrowser = await tryBrowserFetch(u);
+      const viaBrowser = await tryBrowserFetch(u, browserOverride);
       if (viaBrowser) return viaBrowser;
     }
     return result;
@@ -267,6 +317,8 @@ async function scrapeProspect({ url } = {}) {
   function isUsableEmail(email) {
     const [local, domain] = email.toLowerCase().split('@');
     if (!local || !domain) return false;
+    if (email.includes('/') || email.includes(':')) return false;
+    if (!/\.[a-z]{2,}$/i.test(domain)) return false;
     if (/\.(png|jpe?g|gif|svg|webp|avif|bmp|ico|css|js|mjs|json|woff2?|ttf|eot|pdf|mp4|webm)$/i.test(domain)) {
       return false;
     }
@@ -371,7 +423,7 @@ async function scrapeProspect({ url } = {}) {
     for (const candidate of raw) {
       const phone = normalizePhone(candidate);
       if (!phone) continue;
-      const key = phone.replace(/\D/g, '');
+      const key = phoneDedupeKey(phone);
       if (seen.has(key)) continue;
       seen.add(key);
       phones.push(phone);
@@ -550,12 +602,15 @@ async function scrapeProspect({ url } = {}) {
 
     const telephones = extractPhones(html, decoded, text, jsonLd.phones);
 
+    const limitedEmails = emails.slice(0, MAX_CONTACT_VALUES);
+    const limitedTelephones = telephones.slice(0, MAX_CONTACT_VALUES);
+
     return {
       name: extractName(html, jsonLd.names),
-      email: emails[0] || '',
-      emails,
-      telephone: telephones[0] || '',
-      telephones,
+      email: limitedEmails[0] || '',
+      emails: limitedEmails,
+      telephone: limitedTelephones[0] || '',
+      telephones: limitedTelephones,
     };
   }
 
@@ -564,6 +619,7 @@ async function scrapeProspect({ url } = {}) {
     const merged = [];
     for (const list of lists) {
       for (const email of list || []) {
+        if (merged.length >= MAX_CONTACT_VALUES) return merged;
         if (!email) continue;
         const key = email.toLowerCase();
         if (seen.has(key)) continue;
@@ -579,8 +635,9 @@ async function scrapeProspect({ url } = {}) {
     const merged = [];
     for (const list of lists) {
       for (const telephone of list || []) {
+        if (merged.length >= MAX_CONTACT_VALUES) return merged;
         if (!telephone) continue;
-        const key = telephone.replace(/\D/g, '') || telephone;
+        const key = phoneDedupeKey(telephone);
         if (seen.has(key)) continue;
         seen.add(key);
         merged.push(telephone);
@@ -589,7 +646,7 @@ async function scrapeProspect({ url } = {}) {
     return merged;
   }
 
-  const firstPage = await fetchHtml(target.href);
+  const firstPage = await fetchHtml(target.href, sharedBrowser);
   const first = parsePage(firstPage.html);
   const mapsMode = isGoogleMapsUrl(target) || isGoogleMapsUrl(new URL(firstPage.finalUrl));
 
@@ -598,15 +655,21 @@ async function scrapeProspect({ url } = {}) {
   let telephones = first.telephones;
 
   // Deuxième requête ciblée si des informations manquent.
-  if (emails.length === 0 || telephones.length === 0 || (mapsMode && !name)) {
+  const needsPhone = !skipPhoneFallback && telephones.length === 0;
+  if (emails.length === 0 || needsPhone || (mapsMode && !name)) {
     const decodedFirst = decodeEntities(firstPage.html);
     const fallbackUrl = mapsMode
       ? findWebsiteLink(firstPage.html, decodedFirst, firstPage.finalUrl)
       : findContactLink(firstPage.html, firstPage.finalUrl);
 
-    if (fallbackUrl && fallbackUrl !== target.href && fallbackUrl !== firstPage.finalUrl) {
+    if (
+      fallbackUrl &&
+      fallbackUrl !== target.href &&
+      fallbackUrl !== firstPage.finalUrl &&
+      remainingTimeout() > 0
+    ) {
       try {
-        const secondPage = await fetchHtml(fallbackUrl);
+        const secondPage = await fetchHtml(fallbackUrl, sharedBrowser);
         const second = parsePage(secondPage.html);
         if (!name) {
           name = second.name || (mapsMode ? nameFromMapsUrl(secondPage.finalUrl) : '');
@@ -628,4 +691,4 @@ async function scrapeProspect({ url } = {}) {
   };
 }
 
-module.exports = { scrapeProspect };
+module.exports = { scrapeProspect, phoneDedupeKey };
