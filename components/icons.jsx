@@ -11,19 +11,14 @@ const baseProps = {
 export function LogoMark({ className = '' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="2.6" fill="currentColor" />
+      <rect x="4.5" y="3" width="15" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
+      <path d="M8.5 3v18" stroke="currentColor" strokeWidth="2" opacity="0.4" />
+      <circle cx="14.3" cy="9.8" r="2.1" fill="currentColor" />
       <path
-        d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 7.4a4.6 4.6 0 0 1 4.6 4.6"
+        d="M10.8 16.7c.5-2 1.8-3 3.5-3s3 1 3.5 3"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
-      />
-      <path
-        d="M20.5 12a8.5 8.5 0 0 1-8.5 8.5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity="0.4"
       />
     </svg>
   );
@@ -200,6 +195,14 @@ export function MoonIcon({ className = '' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" {...baseProps}>
       <path d="M20.2 14.2A8.6 8.6 0 0 1 9.8 3.8a8.6 8.6 0 1 0 10.4 10.4Z" />
+    </svg>
+  );
+}
+
+export function XIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" {...baseProps}>
+      <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />
     </svg>
   );
 }

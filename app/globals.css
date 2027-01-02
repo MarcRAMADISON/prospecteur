@@ -87,12 +87,14 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--c-paper);
   color: var(--c-ink);
   font-family: var(--font-sans);
+  overflow-x: clip;
 }
 
 ::selection {
@@ -131,7 +133,7 @@ body {
   }
 
   .field-input {
-    @apply block h-14 w-full rounded-2xl border border-ink/15 bg-field px-4 text-[15px] text-ink outline-none transition duration-200 placeholder:text-ink-muted/55 hover:border-ink/30 focus:border-primary focus:bg-surface focus:ring-4 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply block h-14 w-full rounded-2xl border border-ink/15 bg-field px-4 text-base text-ink outline-none transition duration-200 placeholder:text-ink-muted/55 hover:border-ink/30 focus:border-primary focus:bg-surface focus:ring-4 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60 sm:text-[15px];
   }
 }
 
@@ -163,6 +165,134 @@ body {
   animation: float-toolbar-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes modal-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 160ms ease-out both;
+}
+
+.animate-modal-panel {
+  animation: modal-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Surlignage du titre principal : tracé progressif au chargement, rejoué au survol. */
+@keyframes title-highlight-draw {
+  0% {
+    transform: rotate(-0.9deg) scaleX(0);
+    opacity: 0.5;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-0.9deg) scaleX(1);
+    opacity: 1;
+  }
+}
+
+.title-highlight {
+  transform: rotate(-0.9deg);
+  transform-origin: left center;
+  animation: title-highlight-draw 800ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+
+.group:hover .title-highlight {
+  animation: title-highlight-draw 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Bouton de téléchargement principal : pulsation + reflet permanents. */
+@keyframes download-cta-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 14px 25px -18px rgba(49, 77, 200, 0.75),
+      0 0 0 0 rgba(88, 185, 226, 0.55);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow:
+      0 14px 25px -18px rgba(49, 77, 200, 0.75),
+      0 0 0 8px rgba(88, 185, 226, 0);
+  }
+}
+
+@keyframes download-cta-shine {
+  0%,
+  50% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes download-cta-icon {
+  0%,
+  62%,
+  100% {
+    transform: translateY(0);
+  }
+  72% {
+    transform: translateY(2px);
+  }
+  82% {
+    transform: translateY(-1px);
+  }
+}
+
+.download-cta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  animation: download-cta-pulse 2.6s ease-in-out infinite;
+}
+
+.download-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transform: translateX(-130%) skewX(-18deg);
+  animation: download-cta-shine 3.2s ease-in-out infinite;
+}
+
+.download-cta-icon {
+  animation: download-cta-icon 3.2s ease-in-out infinite;
+}
+
+.download-cta:disabled {
+  animation: none;
+  transform: none;
+}
+
+.download-cta:disabled::after {
+  display: none;
+}
+
+.download-cta:disabled .download-cta-icon {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -175,5 +305,24 @@ body {
 
   .animate-float-toolbar {
     animation: none;
+  }
+
+  .animate-modal-backdrop,
+  .animate-modal-panel {
+    animation: none;
+  }
+
+  .title-highlight,
+  .group:hover .title-highlight {
+    animation: none;
+  }
+
+  .download-cta,
+  .download-cta-icon {
+    animation: none;
+  }
+
+  .download-cta::after {
+    display: none;
   }
 }

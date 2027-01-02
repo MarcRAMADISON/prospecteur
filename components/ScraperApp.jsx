@@ -25,6 +25,12 @@ const MAPS_EXAMPLES = [
   },
 ];
 
+const HOW_IT_WORKS_STEPS = [
+  'Collez l’URL d’un site ou d’une recherche Google Maps.',
+  'Lancez l’extraction : les contacts s’affichent dans un tableau clair.',
+  'Copiez les coordonnées ou exportez-les en CSV ou Excel.',
+];
+
 function normalizeUrlInput(value) {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -217,7 +223,14 @@ export default function ScraperApp() {
   function fillMapsExample(exampleUrl) {
     setUrl(exampleUrl);
     setError('');
-    urlInputRef.current?.focus();
+    // Sur mobile/tablette, ne pas ouvrir le clavier automatiquement : cela déplace
+    // la page et masque le formulaire. Le focus est conservé sur desktop.
+    const hasFinePointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (hasFinePointer) {
+      urlInputRef.current?.focus();
+    }
   }
 
   return (
@@ -226,19 +239,24 @@ export default function ScraperApp() {
         <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-6 sm:px-8 sm:pt-8">
           <a
             href="#top"
-            aria-label="Prospecteur, retour en haut de page"
+            aria-label="ContactBook Pro, développé par Marc RAMADISON — retour en haut de page"
             className="inline-flex items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
-            <span className="flex size-10 items-center justify-center rounded-[14px] bg-primary text-secondary shadow-[0_10px_20px_-10px_rgba(49,77,200,0.7)]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-primary text-secondary shadow-[0_10px_20px_-10px_rgba(49,77,200,0.7)]">
               <LogoMark className="size-6" />
             </span>
-            <span className="text-[17px] font-semibold tracking-[-0.025em] text-ink">
-              Prospecteur
+            <span className="flex min-w-0 flex-col">
+              <span className="whitespace-nowrap text-[17px] font-semibold leading-none tracking-[-0.025em] text-ink">
+                ContactBook Pro
+              </span>
+              <span className="mt-1 whitespace-nowrap text-[10px] font-medium leading-none text-ink-muted">
+                Développé par Marc RAMADISON
+              </span>
             </span>
           </a>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-surface/55 px-3.5 py-1.5 text-xs font-medium text-ink-muted backdrop-blur-sm">
+            <span className="hidden items-center gap-2 rounded-full border border-ink/10 bg-surface/55 px-3.5 py-1.5 text-xs font-medium text-ink-muted backdrop-blur-sm sm:inline-flex">
               <span className="size-1.5 rounded-full bg-secondary" />
               Web &amp; Google Maps
             </span>
@@ -252,38 +270,50 @@ export default function ScraperApp() {
               <span className="h-px w-7 bg-ink/40" />
               Extracteur de contacts
             </p>
-            <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-end lg:gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
-              <h1 className="font-display text-[clamp(2.85rem,10.5vw,5.25rem)] font-normal leading-[0.95] tracking-[-0.045em] text-ink lg:text-[clamp(3.2rem,6.6vw,5.25rem)]">
+            <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
+              <h1 className="group font-display text-[clamp(2.85rem,10.5vw,5.25rem)] font-normal leading-[0.95] tracking-[-0.045em] text-ink lg:text-[clamp(3.2rem,6.6vw,5.25rem)]">
                 Le bon contact,
                 <br />
                 <span className="relative isolate inline-block italic">
                   sans détour.
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-[-0.06em] bottom-[0.05em] -z-10 h-[0.27em] -rotate-[0.9deg] rounded-full bg-accent"
+                    className="title-highlight absolute inset-x-[-0.06em] bottom-[0.05em] -z-10 h-[0.27em] rounded-full bg-accent"
                   />
                 </span>
               </h1>
 
               <div className="max-w-md lg:pb-2">
                 <p className="text-[15px] leading-7 text-ink-muted sm:text-base">
-                  Collez l’adresse d’un site ou d’une recherche Google Maps. Les pages
-                  publiques sont parcourues et les contacts réunis dans un tableau clair.
+                  <span className="font-semibold text-ink">
+                    Gagnez du temps pour trouver vos futurs clients.
+                  </span>{' '}
+                  En quelques secondes, réunissez{' '}
+                  <span className="font-semibold text-primary dark:text-secondary">gratuitement</span>{' '}
+                  leurs e-mails et
+                  téléphones publics.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-ink/75">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-ink" />
-                    Nom
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-secondary" />
-                    E-mail
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-ink/35" />
-                    Téléphone
-                  </span>
-                </div>
+                <ol
+                  role="list"
+                  aria-label="Comment utiliser ContactBook Pro en 3 étapes"
+                  className="mt-5 space-y-2.5 text-sm leading-6 text-ink/80"
+                >
+                  {HOW_IT_WORKS_STEPS.map((step, index) => (
+                    <li key={step} className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold tabular-nums text-primary"
+                      >
+                        {index + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-5 flex items-center gap-2.5 text-xs text-ink-muted">
+                  <span className="h-px w-5 bg-ink/25" />
+                  Développé par <span className="font-semibold text-ink/80">Marc RAMADISON</span>
+                </p>
               </div>
             </div>
           </section>
@@ -310,7 +340,7 @@ export default function ScraperApp() {
                 </div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-paper/70 px-3 py-1.5 text-[11px] font-medium text-ink-muted">
                   <LockIcon className="size-3.5" />
-                  Aucune donnée stockée
+                  Aucune donnée stockée côté serveur
                 </span>
               </div>
 
@@ -435,7 +465,10 @@ export default function ScraperApp() {
         </main>
 
         <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 border-t border-ink/10 px-5 py-7 text-xs leading-5 text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>Prospecteur · extraction de pages publiques.</p>
+          <p>
+            <span className="font-semibold text-ink/80">ContactBook Pro</span> · Développé par Marc
+            RAMADISON · extraction de pages publiques.
+          </p>
           <p>Vérifiez les coordonnées et respectez le RGPD avant toute prospection.</p>
         </footer>
       </div>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import DownloadModal from './DownloadModal';
+import ThankYouModal from './ThankYouModal';
 import {
   AlertIcon,
   CheckIcon,
@@ -19,6 +21,26 @@ import {
 
 const PAGE_SIZE = 10;
 const MAX_CONTACT_VALUES = 6;
+const DOWNLOAD_ACCESS_KEY = 'contactbook-pro:download-unlocked';
+
+function hasStoredDownloadAccess() {
+  try {
+    return window.localStorage.getItem(DOWNLOAD_ACCESS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function storeDownloadAccess() {
+  try {
+    window.localStorage.setItem(
+      DOWNLOAD_ACCESS_KEY,
+      JSON.stringify({ unlocked: true, consentAt: new Date().toISOString() })
+    );
+  } catch {
+    // Stockage indisponible (navigation privée, quota…) : le déblocage reste actif pour la page.
+  }
+}
 
 function contactEmails(contact) {
   const list =
@@ -359,6 +381,9 @@ export default function ResultsPanel({ result }) {
   const [copiedKey, setCopiedKey] = useState('');
   const [exportingExcel, setExportingExcel] = useState(false);
   const [excelError, setExcelError] = useState('');
+  const [downloadRequest, setDownloadRequest] = useState(null);
+  const [downloadUnlocked, setDownloadUnlocked] = useState(false);
+  const [thankYouEmail, setThankYouEmail] = useState('');
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState('all');
   const [sortDirection, setSortDirection] = useState('asc');
@@ -371,6 +396,10 @@ export default function ResultsPanel({ result }) {
     return () => {
       if (copyTimer.current) clearTimeout(copyTimer.current);
     };
+  }, []);
+
+  useEffect(() => {
+    setDownloadUnlocked(hasStoredDownloadAccess());
   }, []);
 
   useEffect(() => {
@@ -458,6 +487,37 @@ export default function ResultsPanel({ result }) {
     }
   }
 
+  function runDownload(format) {
+    if (format === 'csv') {
+      exportCsv(result);
+      return;
+    }
+    if (format === 'excel') {
+      handleExcelExport();
+    }
+  }
+
+  function requestDownload(format) {
+    if (total === 0) return;
+    if (downloadUnlocked || hasStoredDownloadAccess()) {
+      if (!downloadUnlocked) setDownloadUnlocked(true);
+      runDownload(format);
+      return;
+    }
+    setExcelError('');
+    setDownloadRequest({ format });
+  }
+
+  function handleDownloadUnlocked(email) {
+    const format = downloadRequest?.format;
+    if (!format) return;
+    setDownloadUnlocked(true);
+    storeDownloadAccess();
+    setDownloadRequest(null);
+    setThankYouEmail(typeof email === 'string' ? email : '');
+    runDownload(format);
+  }
+
   const withEmail = contacts.filter((contact) => contactEmails(contact).length > 0).length;
   const withPhone = contacts.filter((contact) => contactTelephones(contact).length > 0).length;
   const plural = total > 1 ? 's' : '';
@@ -494,7 +554,7 @@ export default function ResultsPanel({ result }) {
           )}
           <button
             type="button"
-            onClick={() => exportCsv(result)}
+            onClick={() => requestDownload('csv')}
             disabled={total === 0}
             className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/15 bg-surface px-4 text-xs font-semibold text-ink transition hover:border-ink/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
@@ -503,16 +563,16 @@ export default function ResultsPanel({ result }) {
           </button>
           <button
             type="button"
-            onClick={handleExcelExport}
+            onClick={() => requestDownload('excel')}
             disabled={total === 0 || exportingExcel}
             aria-busy={exportingExcel}
             title="Télécharger la liste au format Excel (.xlsx)"
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
+            className="download-cta inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             {exportingExcel ? (
               <SpinnerIcon className="size-4" />
             ) : (
-              <FileSpreadsheetIcon className="size-4 text-accent" />
+              <FileSpreadsheetIcon className="download-cta-icon size-4 text-accent" />
             )}
             {exportingExcel ? 'Création du fichier…' : 'Télécharger en Excel'}
           </button>
@@ -835,11 +895,23 @@ export default function ResultsPanel({ result }) {
         </div>
       </div>
 
+      {downloadRequest && (
+        <DownloadModal
+          format={downloadRequest.format}
+          onClose={() => setDownloadRequest(null)}
+          onSuccess={handleDownloadUnlocked}
+        />
+      )}
+
+      {thankYouEmail && (
+        <ThankYouModal email={thankYouEmail} onClose={() => setThankYouEmail('')} />
+      )}
+
       {showFloatingActions && (
         <div className="animate-float-toolbar fixed inset-x-4 bottom-4 z-40 flex items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-surface/90 p-2 shadow-[0_24px_50px_-24px_rgba(20,27,52,0.55)] backdrop-blur-md sm:inset-x-auto sm:bottom-6 sm:right-6">
           <button
             type="button"
-            onClick={() => exportCsv(result)}
+            onClick={() => requestDownload('csv')}
             disabled={total === 0}
             aria-label="Exporter en CSV"
             title="Exporter en CSV"
@@ -850,17 +922,17 @@ export default function ResultsPanel({ result }) {
           </button>
           <button
             type="button"
-            onClick={handleExcelExport}
+            onClick={() => requestDownload('excel')}
             disabled={total === 0 || exportingExcel}
             aria-busy={exportingExcel}
             aria-label="Télécharger en Excel"
             title="Télécharger la liste au format Excel (.xlsx)"
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+            className="download-cta inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-[0_14px_25px_-18px_rgba(49,77,200,0.75)] transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
           >
             {exportingExcel ? (
               <SpinnerIcon className="size-4" />
             ) : (
-              <FileSpreadsheetIcon className="size-4 text-accent" />
+              <FileSpreadsheetIcon className="download-cta-icon size-4 text-accent" />
             )}
             {exportingExcel ? 'Création…' : 'Excel'}
           </button>
